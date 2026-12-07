@@ -1,0 +1,51 @@
+# Live system and boot
+live-boot
+live-config
+systemd-sysv
+linux-image-generic
+grub-pc
+grub-efi-amd64
+
+# Lightweight desktop inspired by Lubuntu
+lxqt
+sddm
+pcmanfm-qt
+qterminal
+network-manager
+network-manager-gnome
+udisks2
+gvfs
+dbus-x11
+xserver-xorg
+xinit
+lightdm
+
+# Basic tools
+bash
+bash-completion
+sudo
+nano
+vim-tiny
+less
+man-db
+ca-certificates
+curl
+wget
+git
+file
+htop
+pciutils
+usbutils
+iproute2
+iputils-ping
+
+# Build tools and Rust
+build-essential
+pkg-config
+rustc
+cargo
+rustfmt
+clippy
+
+# Virtual machine support
+qemu-guest-agent
