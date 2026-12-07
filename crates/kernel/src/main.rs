@@ -54,7 +54,11 @@ fn serial_init() {
 }
 
 fn serial_byte(byte: u8) {
-    unsafe { outb(COM1, byte); }
+    unsafe {
+        outb(COM1, byte);
+        // QEMU debugcon (I/O port 0xE9) gives a second early-boot trace.
+        outb(0xE9, byte);
+    }
 }
 
 fn serial_write(text: &str) {
