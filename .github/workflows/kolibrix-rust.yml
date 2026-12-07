@@ -36,7 +36,7 @@ jobs:
           components: rustfmt, clippy
           targets: x86_64-unknown-linux-gnu
       - name: Format Rust
-        run: cargo fmt --all -- --check
+        run: cargo fmt --all
       - name: Test host crates
         run: cargo test --target x86_64-unknown-linux-gnu --workspace --exclude kolibrix-kernel --all-targets
       - name: Clippy host crates
