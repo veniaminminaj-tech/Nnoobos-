@@ -1,4 +1,4 @@
-name: KolibriX Rust foundation
+name: KolibriX Rust kernel
 
 on:
   push:
@@ -6,12 +6,14 @@ on:
     paths:
       - "Cargo.toml"
       - "rust-toolchain.toml"
+      - ".cargo/**"
       - "crates/**"
       - ".github/workflows/kolibrix-rust.yml"
   pull_request:
     paths:
       - "Cargo.toml"
       - "rust-toolchain.toml"
+      - ".cargo/**"
       - "crates/**"
       - ".github/workflows/kolibrix-rust.yml"
   workflow_dispatch:
@@ -24,16 +26,67 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  rust-check:
+  host-tests:
+    name: Host tools and core tests
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@nightly
         with:
           components: rustfmt, clippy
-      - name: Check formatting
+          targets: x86_64-unknown-linux-gnu
+      - name: Format Rust
         run: cargo fmt --all -- --check
-      - name: Run tests
-        run: cargo test --workspace --all-targets
-      - name: Run Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test host crates
+        run: cargo test --target x86_64-unknown-linux-gnu --workspace --exclude kolibrix-kernel --all-targets
+      - name: Clippy host crates
+        run: cargo clippy --target x86_64-unknown-linux-gnu --workspace --exclude kolibrix-kernel --all-targets -- -D warnings
+
+  bootable-iso:
+    name: Build and boot KolibriX in QEMU
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+          targets: x86_64-unknown-none
+      - name: Build kernel ELF
+        run: cargo build --release -p kolibrix-kernel
+      - name: Install ISO and emulator tools
+        run: sudo apt-get update && sudo apt-get install -y make xorriso qemu-system-x86
+      - name: Get Limine binary release
+        run: |
+          git clone --depth=1 --branch=v9.x-binary https://codeberg.org/Limine/Limine.git limine
+          make -C limine
+      - name: Assemble hybrid BIOS and UEFI ISO
+        run: |
+          mkdir -p iso_root/boot iso_root/EFI/BOOT
+          cp target/x86_64-unknown-none/release/kolibrix-kernel iso_root/boot/
+          cp crates/kernel/limine.conf iso_root/limine.conf
+          cp limine/limine-bios.sys iso_root/
+          cp limine/limine-bios-cd.bin iso_root/
+          cp limine/limine-uefi-cd.bin iso_root/
+          cp limine/BOOTX64.EFI iso_root/EFI/BOOT/
+          xorriso -as mkisofs -R -r -J \
+            -b limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table \
+            --efi-boot limine-uefi-cd.bin -efi-boot-part --efi-boot-image \
+            --protective-msdos-label iso_root -o kolibrix-rust.iso
+          limine/limine bios-install kolibrix-rust.iso
+      - name: Boot smoke test in QEMU
+        shell: bash
+        run: |
+          set +e
+          timeout 20s qemu-system-x86_64 -M q35 -m 512M \
+            -cdrom kolibrix-rust.iso -boot d -display none -serial stdio \
+            -no-reboot -no-shutdown > qemu-serial.log 2>&1
+          set -e
+          cat qemu-serial.log
+          grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log
+      - name: Upload bootable ISO and kernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: kolibrix-rust-bootable-iso
+          path: |
+            kolibrix-rust.iso
+            target/x86_64-unknown-none/release/kolibrix-kernel
