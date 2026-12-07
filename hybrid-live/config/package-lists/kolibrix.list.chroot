@@ -3,8 +3,6 @@ live-boot
 live-config
 systemd-sysv
 linux-image-generic
-grub-pc
-grub-efi-amd64
 
 # Lightweight desktop inspired by Lubuntu
 lxqt
@@ -18,7 +16,6 @@ gvfs
 dbus-x11
 xserver-xorg
 xinit
-lightdm
 
 # Basic tools
 bash
