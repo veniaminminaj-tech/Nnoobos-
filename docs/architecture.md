@@ -2,40 +2,40 @@
 
 ## Direction
 
-KolibriX is a Rust-led rewrite inspired by KolibriOS. The goal is to preserve its compact, direct desktop experience and useful native application ecosystem while replacing core system components incrementally.
+KolibriX is a Rust-led rewrite inspired by KolibriOS. The compact desktop direction and the legacy application ecosystem are retained as design goals, while core components are replaced incrementally.
 
-The existing `kolibrix-hybrid` branch remains the Linux-based live-environment experiment. This branch, `kolibrix-rust`, is the Rust rewrite track; it does not delete or silently replace the existing branch.
+The existing `kolibrix-hybrid` branch remains a separate Linux-based live-environment experiment. This branch, `kolibrix-rust`, is the independent Rust rewrite track.
 
-## Planned layers
+## Current boot milestone
 
-1. **Boot protocol** — x86_64 UEFI and BIOS boot path, selected and documented before kernel entry code is added.
-2. **Kernel** — `no_std` Rust core, physical memory management, interrupts, scheduler, and system calls.
-3. **Hardware** — staged x86_64 drivers, beginning with serial output, framebuffer, keyboard, and storage.
-4. **System services** — VFS, process model, executable loader, and IPC.
-5. **Desktop** — native window manager and compact desktop inspired by KolibriOS.
-6. **Compatibility** — separate MENUET01/KEX compatibility layer. Legacy files must be validated before any loader is implemented.
+The first x86_64 kernel uses the Limine boot protocol and targets `x86_64-unknown-none`.
 
-## Compatibility boundary
+- `crates/kernel`: `no_std` kernel entry, COM1 serial diagnostics, Limine base-revision check, memory-map request, and a basic 32-bit RGB framebuffer splash.
+- `crates/kernel/linker.ld`: high-half kernel ELF layout and retained Limine request sections.
+- `crates/kernel/limine.conf`: boot menu entry.
+- `.cargo/config.toml`: bare-metal target, kernel code model, linker script, and `core` build-std configuration.
+- `.github/workflows/kolibrix-rust.yml`: host tests, kernel build, hybrid BIOS/UEFI ISO assembly, and QEMU serial boot smoke test.
 
-This milestone only parses and validates the MENUET01 header. It deliberately does not map or execute legacy code. A later runtime must define address-space isolation, syscall translation, memory limits, and failure handling before execution is enabled.
-
-Windows PE compatibility is separate and is not implied by KEX support.
+A successful QEMU boot prints `KOLIBRIX_BOOT_OK` to the serial console. The initial framebuffer screen is only a boot splash, not yet the interactive desktop.
 
 ## Workspace
 
-- `crates/kernel-core`: `no_std` primitives and KEX header validation.
+- `crates/kernel-core`: architecture-independent `no_std` primitives and safe MENUET01 header validation.
 - `crates/kx-tool`: host-side KEX inspection utility.
-- `.github/workflows/kolibrix-rust.yml`: formatting, tests, and lint checks.
+- `crates/kernel`: first bootable x86_64 kernel.
 
-## Build locally
+## Compatibility boundary
 
-Install stable Rust, then run:
+The MENUET01 parser validates the legacy header only. It does not map or execute old binaries. A later compatibility runtime must provide isolated address spaces, memory limits, syscall translation, and safe failure handling. Windows PE compatibility is a separate project.
+
+## Build
+
+The repository toolchain is nightly Rust with `rust-src`. On a host with Rust installed:
 
 ```sh
 cargo fmt --all -- --check
-cargo test --workspace --all-targets
-cargo clippy --workspace --all-targets -- -D warnings
-cargo run -p kx-tool
+cargo test --target x86_64-unknown-linux-gnu --workspace --exclude kolibrix-kernel --all-targets
+cargo build --release -p kolibrix-kernel
 ```
 
-This milestone is a tested Rust foundation, not yet a bootable standalone kernel or ISO.
+The CI workflow builds a BIOS/UEFI ISO, runs a QEMU boot smoke test, and publishes the ISO and ELF as workflow artifacts. The ISO is not published as a release until the QEMU check passes.
