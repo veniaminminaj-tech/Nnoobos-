@@ -9,6 +9,3 @@ rustflags = [
   "-C", "code-model=kernel",
   "-C", "force-frame-pointers=yes",
 ]
-
-[unstable]
-build-std = ["core"]
