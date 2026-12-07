@@ -1,0 +1,104 @@
+name: KolibriX Hybrid ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - kolibrix-hybrid
+    paths:
+      - "hybrid-live/**"
+      - ".github/workflows/kolibrix-hybrid-iso.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kolibrix-hybrid-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-iso:
+    name: Build Ubuntu-based live ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install live-build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            live-build debootstrap squashfs-tools xorriso \
+            grub-pc-bin grub-efi-amd64-bin mtools \
+            qemu-system-x86 qemu-utils
+
+      - name: Configure KolibriX live system
+        working-directory: hybrid-live
+        run: |
+          sudo lb config \
+            --distribution noble \
+            --archive-areas "main universe restricted multiverse" \
+            --binary-images iso-hybrid \
+            --bootappend-live "boot=live components username=kolibrix hostname=kolibrix console=ttyS0,115200n8" \
+            --debian-installer false \
+            --apt-recommends true \
+            --linux-flavours generic \
+            --mirror-bootstrap "http://archive.ubuntu.com/ubuntu/" \
+            --mirror-chroot "http://archive.ubuntu.com/ubuntu/" \
+            --mirror-binary "http://archive.ubuntu.com/ubuntu/"
+
+      - name: Build ISO
+        working-directory: hybrid-live
+        run: |
+          sudo lb build
+          sudo chown -R "$USER":"$USER" .
+
+      - name: Validate ISO artifact
+        working-directory: hybrid-live
+        run: |
+          set -euo pipefail
+          ISO="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          test -n "$ISO"
+          test -s "$ISO"
+          SIZE="$(stat -c '%s' "$ISO")"
+          echo "ISO=$ISO" >> "$GITHUB_ENV"
+          echo "ISO size: $SIZE bytes"
+          if [ "$SIZE" -gt 5368709120 ]; then
+            echo "ISO exceeds the 5 GiB project limit."
+            exit 1
+          fi
+          xorriso -indev "$ISO" -report_el_torito plain
+          mkdir -p ../artifacts
+          cp "$ISO" ../artifacts/KolibriX-Hybrid-test-amd64.iso
+
+      - name: QEMU BIOS boot smoke test
+        run: |
+          set +e
+          timeout 75s qemu-system-x86_64 \
+            -machine q35 -m 2048 -smp 2 \
+            -cdrom artifacts/KolibriX-Hybrid-test-amd64.iso \
+            -boot d -display none -monitor none \
+            -serial file:/tmp/kolibrix-qemu-serial.log \
+            -no-reboot
+          RESULT=$?
+          set -e
+          if [ "$RESULT" -ne 124 ] && [ "$RESULT" -ne 0 ]; then
+            echo "QEMU exited unexpectedly: $RESULT"
+            cat /tmp/kolibrix-qemu-serial.log || true
+            exit 1
+          fi
+          if ! grep -Eiq "Linux version|Linux .*Ubuntu" /tmp/kolibrix-qemu-serial.log; then
+            echo "Kernel boot was not confirmed in the serial log."
+            cat /tmp/kolibrix-qemu-serial.log || true
+            exit 1
+          fi
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: KolibriX-Hybrid-test-amd64
+          path: artifacts/KolibriX-Hybrid-test-amd64.iso
+          if-no-files-found: error
+          retention-days: 14
