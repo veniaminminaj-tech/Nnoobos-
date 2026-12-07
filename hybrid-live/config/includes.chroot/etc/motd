@@ -1,0 +1,10 @@
+Welcome to KolibriX Hybrid!
+
+This is an experimental PC live system.
+Linux userspace: Ubuntu 24.04 LTS
+Desktop: LXQt
+Shell: Bash
+Packages: APT
+Rust: rustc + Cargo
+
+This image is for testing. It does not install itself to your disk.
