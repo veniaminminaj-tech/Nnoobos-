@@ -1,0 +1,39 @@
+name: KolibriX Rust foundation
+
+on:
+  push:
+    branches: [kolibrix-rust]
+    paths:
+      - "Cargo.toml"
+      - "rust-toolchain.toml"
+      - "crates/**"
+      - ".github/workflows/kolibrix-rust.yml"
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "rust-toolchain.toml"
+      - "crates/**"
+      - ".github/workflows/kolibrix-rust.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kolibrix-rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run tests
+        run: cargo test --workspace --all-targets
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
