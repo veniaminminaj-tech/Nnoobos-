@@ -55,6 +55,10 @@ SECTIONS
         __bss_start = .;
         *(.bss .bss.*)
         *(COMMON)
+        . = ALIGN(16);
+        __stack_bottom = .;
+        . += 65536;
+        __stack_top = .;
         __bss_end = .;
     } :data
 
