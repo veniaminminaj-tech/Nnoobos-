@@ -3,29 +3,27 @@
 #![allow(unsafe_code)]
 #![feature(ptr_metadata)]
 
+mod crt;
+
 use core::{arch::asm, panic::PanicInfo};
 use limine::{
     BaseRevision, RequestsEndMarker, RequestsStartMarker,
-    framebuffer::{FRAMEBUFFER_RGB},
+    framebuffer::FRAMEBUFFER_RGB,
     request::{FramebufferRequest, MemmapRequest},
 };
 
 #[used]
 #[unsafe(link_section = ".requests_start")]
 static REQUESTS_START: RequestsStartMarker = RequestsStartMarker::new();
-
 #[used]
 #[unsafe(link_section = ".requests")]
 static BASE_REVISION: BaseRevision = BaseRevision::new();
-
 #[used]
 #[unsafe(link_section = ".requests")]
 static FRAMEBUFFER_REQUEST: FramebufferRequest = FramebufferRequest::new();
-
 #[used]
 #[unsafe(link_section = ".requests")]
 static MEMMAP_REQUEST: MemmapRequest = MemmapRequest::new();
-
 #[used]
 #[unsafe(link_section = ".requests_end")]
 static REQUESTS_END: RequestsEndMarker = RequestsEndMarker::new();
@@ -34,7 +32,12 @@ const COM1: u16 = 0x3F8;
 
 unsafe fn outb(port: u16, value: u8) {
     unsafe {
-        asm!("out dx, al", in("dx") port, in("al") value, options(nomem, nostack, preserves_flags));
+        asm!(
+            "out dx, al",
+            in("dx") port,
+            in("al") value,
+            options(nomem, nostack, preserves_flags)
+        );
     }
 }
 
@@ -85,7 +88,6 @@ fn fill_rect(
     if x >= x_end || y >= y_end {
         return;
     }
-
     for row in y..y_end {
         for col in x..x_end {
             unsafe {
@@ -102,7 +104,6 @@ fn draw_boot_desktop() -> bool {
     let Some(framebuffer) = response.framebuffers().first() else {
         return false;
     };
-
     if framebuffer.memory_model != FRAMEBUFFER_RGB || framebuffer.bpp != 32 {
         return false;
     }
@@ -122,30 +123,12 @@ fn draw_boot_desktop() -> bool {
     let panel_height = height.min(300);
     let panel_x = width.saturating_sub(panel_width) / 2;
     let panel_y = height.saturating_sub(panel_height) / 2;
-    fill_rect(
-        pixels, pitch_pixels, width, height,
-        panel_x, panel_y, panel_width, panel_height, 0x00E7EDF5,
-    );
-    fill_rect(
-        pixels, pitch_pixels, width, height,
-        panel_x, panel_y, panel_width, 38, 0x003B82C4,
-    );
-    fill_rect(
-        pixels, pitch_pixels, width, height,
-        panel_x + 24, panel_y + 68, panel_width.saturating_sub(48), 8, 0x00AAB8C8,
-    );
-    fill_rect(
-        pixels, pitch_pixels, width, height,
-        panel_x + 24, panel_y + 92, panel_width.saturating_sub(96), 8, 0x00AAB8C8,
-    );
-    fill_rect(
-        pixels, pitch_pixels, width, height,
-        panel_x + 24, panel_y + 132, 150, 42, 0x003B82C4,
-    );
-    fill_rect(
-        pixels, pitch_pixels, width, height,
-        0, height.saturating_sub(36), width, 36, 0x00121C2A,
-    );
+    fill_rect(pixels, pitch_pixels, width, height, panel_x, panel_y, panel_width, panel_height, 0x00E7EDF5);
+    fill_rect(pixels, pitch_pixels, width, height, panel_x, panel_y, panel_width, 38, 0x003B82C4);
+    fill_rect(pixels, pitch_pixels, width, height, panel_x + 24, panel_y + 68, panel_width.saturating_sub(48), 8, 0x00AAB8C8);
+    fill_rect(pixels, pitch_pixels, width, height, panel_x + 24, panel_y + 92, panel_width.saturating_sub(96), 8, 0x00AAB8C8);
+    fill_rect(pixels, pitch_pixels, width, height, panel_x + 24, panel_y + 132, 150, 42, 0x003B82C4);
+    fill_rect(pixels, pitch_pixels, width, height, 0, height.saturating_sub(36), width, 36, 0x00121C2A);
     true
 }
 
@@ -158,15 +141,17 @@ pub extern "C" fn _start() -> ! {
         serial_write("ERROR: Limine base revision is not supported.\n");
         halt();
     }
-
     serial_write("Boot protocol: Limine OK\n");
 
     let memory_entries = MEMMAP_REQUEST
         .response()
         .map(|response| response.entries().len())
         .unwrap_or(0);
-    serial_write("Memory map: ");
-    serial_write(if memory_entries > 0 { "received\n" } else { "not available\n" });
+    serial_write(if memory_entries > 0 {
+        "Memory map: received\n"
+    } else {
+        "Memory map: not available\n"
+    });
 
     if draw_boot_desktop() {
         serial_write("Framebuffer: 32-bit RGB desktop drawn\n");
@@ -176,11 +161,11 @@ pub extern "C" fn _start() -> ! {
 
     serial_write("KOLIBRIX_BOOT_OK\n");
     serial_write("KolibriX Rust kernel is running.\n");
-    halt();
+    halt()
 }
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
     serial_write("KOLIBRIX_KERNEL_PANIC\n");
-    halt();
+    halt()
 }
