@@ -90,7 +90,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          timeout 20s qemu-system-x86_64 -M q35 -m 512M \
+          timeout 20s qemu-system-x86_64 -M pc -m 512M \
             -cdrom kolibrix-rust.iso -boot order=d -display none \
             -serial file:qemu-serial.log \
             -debugcon file:qemu-debugcon.log -global isa-debugcon.iobase=0xe9 \
