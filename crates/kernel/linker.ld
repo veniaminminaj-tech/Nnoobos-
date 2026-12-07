@@ -55,11 +55,14 @@ SECTIONS
         __bss_start = .;
         *(.bss .bss.*)
         *(COMMON)
-        . = ALIGN(16);
+        __bss_end = .;
+    } :data
+
+    /* Dedicated, non-empty output section guarantees exported stack symbols. */
+    .stack ALIGN(4096) (NOLOAD) : {
         __stack_bottom = .;
         . += 65536;
         __stack_top = .;
-        __bss_end = .;
     } :data
 
     __kernel_end = .;
