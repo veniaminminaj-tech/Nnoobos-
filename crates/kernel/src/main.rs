@@ -65,7 +65,9 @@ use limine::{
 static REQUESTS_START: RequestsStartMarker = RequestsStartMarker::new();
 #[used]
 #[unsafe(link_section = ".requests")]
-static BASE_REVISION: BaseRevision = BaseRevision::new();
+// Limine v9 supports base revision 3; keep the kernel on this stable
+// compatibility level instead of requesting revision 6 from limine 0.6.x.
+static BASE_REVISION: BaseRevision = BaseRevision::with_revision(3);
 #[used]
 #[unsafe(link_section = ".requests")]
 static FRAMEBUFFER_REQUEST: FramebufferRequest = FramebufferRequest::new();
