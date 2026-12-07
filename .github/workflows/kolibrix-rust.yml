@@ -109,7 +109,14 @@ jobs:
           if ! grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log 2>/dev/null; then
             echo "BIOS did not reach the kernel; trying UEFI via OVMF."
             set +e
-            timeout 25s qemu-system-x86_64 -M pc -m 512M -bios /usr/share/OVMF/OVMF_CODE.fd -cdrom kolibrix-rust.iso -boot order=d -display none -serial file:qemu-uefi-serial.log -debugcon file:qemu-uefi-debugcon.log -global isa-debugcon.iobase=0xe9 -d guest_errors,cpu_reset,int -D qemu-uefi-debug.log -no-reboot -no-shutdown
+            ovmf_code="$(find /usr/share -type f -name 'OVMF_CODE*.fd' -print -quit)"
+            if [ -z "$ovmf_code" ]; then
+              echo "OVMF firmware image not found after installing ovmf."
+              find /usr/share -iname '*ovmf*' -o -iname '*edk2*' | head -n 80
+              exit 1
+            fi
+            echo "Using UEFI firmware: $ovmf_code"
+            timeout 25s qemu-system-x86_64 -M pc -m 512M -bios "$ovmf_code" -cdrom kolibrix-rust.iso -boot order=d -display none -serial file:qemu-uefi-serial.log -debugcon file:qemu-uefi-debugcon.log -global isa-debugcon.iobase=0xe9 -d guest_errors,cpu_reset,int -D qemu-uefi-debug.log -no-reboot -no-shutdown
             uefi_status=$?
             set -e
             echo "UEFI QEMU exit status: $uefi_status"
