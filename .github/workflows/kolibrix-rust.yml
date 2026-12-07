@@ -57,7 +57,9 @@ jobs:
         run: |
           file target/x86_64-unknown-none/release/kolibrix-kernel
           readelf -h target/x86_64-unknown-none/release/kolibrix-kernel
-          readelf -l target/x86_64-unknown-none/release/kolibrix-kernel
+          readelf -lW target/x86_64-unknown-none/release/kolibrix-kernel | tee kernel-program-headers.txt
+          # High-half virtual addresses are expected; physical load addresses must stay low.
+          awk '$1 == "LOAD" { count++; if ($4 ~ /^0xffffffff/) bad = 1 } END { if (count == 0 || bad) exit 1 }' kernel-program-headers.txt
           readelf -S target/x86_64-unknown-none/release/kolibrix-kernel
       - name: Install ISO and emulator tools
         run: sudo apt-get update && sudo apt-get install -y make xorriso qemu-system-x86
