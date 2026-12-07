@@ -1,11 +1,17 @@
 #![no_std]
 #![no_main]
 #![allow(unsafe_code)]
-#![feature(ptr_metadata)]
 
 mod crt;
 
-use core::{arch::asm, panic::PanicInfo};
+use core::{arch::{asm, global_asm}, panic::PanicInfo};
+
+global_asm!(
+    ".global _start", ".type _start,@function", "_start:",
+    "mov dx, 0xE9", "mov al, 0x4B", "out dx, al",
+    "mov al, 0x58", "out dx, al", "call kernel_main",
+    "1:", "cli", "hlt", "jmp 1b",
+);
 use limine::{
     BaseRevision, RequestsEndMarker, RequestsStartMarker,
     framebuffer::FRAMEBUFFER_RGB,
@@ -137,7 +143,7 @@ fn draw_boot_desktop() -> bool {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn _start() -> ! {
+pub extern "C" fn kernel_main() -> ! {
     serial_init();
     serial_write("\nKolibriX Rust kernel starting...\n");
 
