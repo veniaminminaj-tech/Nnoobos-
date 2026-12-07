@@ -21,10 +21,20 @@ SECTIONS
         *(.rodata .rodata.*)
     } :rodata
 
-    .data ALIGN(4096) : {
+    /* Limine discovers these by their output section names. */
+    .requests_start ALIGN(8) : {
         KEEP(*(.requests_start))
+    } :rodata
+
+    .requests ALIGN(8) : {
         KEEP(*(.requests))
+    } :rodata
+
+    .requests_end ALIGN(8) : {
         KEEP(*(.requests_end))
+    } :rodata
+
+    .data ALIGN(4096) : {
         *(.data .data.*)
     } :data
 
