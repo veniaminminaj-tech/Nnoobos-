@@ -3,12 +3,10 @@ OUTPUT_ARCH(i386:x86-64)
 ENTRY(_start)
 
 /*
- * Stage-1 kernel layout:
- * Keep the first boot path identity-mapped at 1 MiB. Once paging and the
- * physical memory manager are initialized, the kernel can establish its
- * permanent higher-half mapping explicitly.
+ * Limine protocol kernels must execute in the higher canonical half.
+ * Limine creates the required virtual mapping before transferring control.
  */
-KERNEL_PHYS = 0x00100000;
+KERNEL_VMA = 0xffffffff80000000;
 
 PHDRS
 {
@@ -19,7 +17,7 @@ PHDRS
 
 SECTIONS
 {
-    . = KERNEL_PHYS;
+    . = KERNEL_VMA;
     __kernel_start = .;
 
     .text ALIGN(4096) : {
