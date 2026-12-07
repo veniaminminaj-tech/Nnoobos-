@@ -6,6 +6,5 @@ rustflags = [
   "-C", "link-arg=-Tcrates/kernel/linker.ld",
   "-C", "no-redzone=yes",
   "-C", "relocation-model=static",
-  "-C", "code-model=small",
   "-C", "force-frame-pointers=yes",
 ]
