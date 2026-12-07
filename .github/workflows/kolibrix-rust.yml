@@ -53,6 +53,12 @@ jobs:
           targets: x86_64-unknown-none
       - name: Build kernel ELF
         run: cargo build --release -p kolibrix-kernel
+      - name: Inspect kernel ELF
+        run: |
+          file target/x86_64-unknown-none/release/kolibrix-kernel
+          readelf -h target/x86_64-unknown-none/release/kolibrix-kernel
+          readelf -l target/x86_64-unknown-none/release/kolibrix-kernel
+          readelf -S target/x86_64-unknown-none/release/kolibrix-kernel
       - name: Install ISO and emulator tools
         run: sudo apt-get update && sudo apt-get install -y make xorriso qemu-system-x86
       - name: Get Limine binary release
@@ -73,15 +79,19 @@ jobs:
             --efi-boot limine-uefi-cd.bin -efi-boot-part --efi-boot-image \
             --protective-msdos-label iso_root -o kolibrix-rust.iso
           limine/limine bios-install kolibrix-rust.iso
-      - name: Boot smoke test in QEMU
+          echo "===== ISO CONTENTS ====="
+          xorriso -indev kolibrix-rust.iso -find / -type f -exec lsdl
+          echo "===== LIMINE CONFIG ====="
+          cat iso_root/limine.conf
+      - name: Capture QEMU boot diagnostics
         shell: bash
         run: |
           set +e
-          timeout 12s qemu-system-x86_64 -M q35 -m 512M \
-            -cdrom kolibrix-rust.iso -boot d -display none \
+          timeout 20s qemu-system-x86_64 -M q35 -m 512M \
+            -cdrom kolibrix-rust.iso -boot order=d -display none \
             -serial file:qemu-serial.log \
             -debugcon file:qemu-debugcon.log -global isa-debugcon.iobase=0xe9 \
-            -d guest_errors,cpu_reset -D qemu-debug.log \
+            -d guest_errors,cpu_reset,int -D qemu-debug.log \
             -no-reboot -no-shutdown
           qemu_status=$?
           set -e
@@ -90,13 +100,25 @@ jobs:
           cat qemu-serial.log 2>/dev/null || true
           echo "===== DEBUGCON OUTPUT ====="
           cat qemu-debugcon.log 2>/dev/null || true
-          echo "===== QEMU GUEST ERRORS / CPU RESET ====="
-          tail -n 100 qemu-debug.log 2>/dev/null || true
-          grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log
-      - name: Upload bootable ISO and kernel
+          echo "===== QEMU LOG TAIL ====="
+          tail -n 160 qemu-debug.log 2>/dev/null || true
+          if grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log 2>/dev/null; then
+            echo "KOLIBRIX_QEMU_BOOT_OK=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "KOLIBRIX_QEMU_BOOT_OK=0" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload boot diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: kolibrix-rust-bootable-iso
+          name: kolibrix-rust-boot-diagnostics
+          if-no-files-found: warn
           path: |
+            qemu-serial.log
+            qemu-debugcon.log
+            qemu-debug.log
             kolibrix-rust.iso
             target/x86_64-unknown-none/release/kolibrix-kernel
+      - name: Require successful kernel boot marker
+        run: |
+          grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log
