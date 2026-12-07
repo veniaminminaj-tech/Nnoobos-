@@ -1,4 +1,5 @@
 [toolchain]
-channel = "stable"
-components = ["rustfmt", "clippy"]
+channel = "nightly"
+components = ["rustfmt", "clippy", "rust-src"]
+targets = ["x86_64-unknown-none", "x86_64-unknown-linux-gnu"]
 profile = "minimal"
