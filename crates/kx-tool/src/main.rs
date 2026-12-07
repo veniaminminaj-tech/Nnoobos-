@@ -1,5 +1,5 @@
-use std::{env, fs, process};
 use kolibrix_kernel_core::KexHeader;
+use std::{env, fs, process};
 
 fn main() {
     let mut args = env::args().skip(1);
@@ -22,7 +22,10 @@ fn main() {
                     println!("MENUET01 executable header: valid");
                     println!("Version:      {}", header.version);
                     println!("Entry:        0x{:08X}", header.entry);
-                    println!("Code range:   0x{:08X}..0x{:08X}", header.code_start, header.code_end);
+                    println!(
+                        "Code range:   0x{:08X}..0x{:08X}",
+                        header.code_start, header.code_end
+                    );
                     println!("Memory size:  0x{:08X}", header.memory_size);
                     println!("Stack:        0x{:08X}", header.stack);
                     println!("Parameters:   0x{:08X}", header.params);
