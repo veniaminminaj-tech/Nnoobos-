@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/kernel-core", "crates/kx-tool"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-or-later"
+authors = ["KolibriX contributors"]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"
