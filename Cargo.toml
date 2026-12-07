@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/kernel-core", "crates/kx-tool"]
+members = ["crates/kernel-core", "crates/kx-tool", "crates/kernel"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,7 +9,16 @@ license = "GPL-2.0-or-later"
 authors = ["KolibriX contributors"]
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = "warn"
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+lto = true
+codegen-units = 1
