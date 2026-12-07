@@ -1,0 +1,8 @@
+KolibriX Hybrid
+Edition: PC x86_64
+Base: Ubuntu 24.04 LTS (Noble) userspace
+Desktop: LXQt
+Shell: Bash
+Package manager: APT
+Development: Rust compiler and Cargo
+Status: Experimental live image
