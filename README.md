@@ -1,37 +1,53 @@
 # KolibriX
 
-KolibriX is an x86 distribution based on KolibriOS. The planned native desktop uses a classic **Windows 98** look: teal desktop, grey taskbar, Start menu, classic windows, and desktop shortcuts.
+KolibriX is a Rust-led operating-system rewrite inspired by KolibriOS. The project aims to retain the compact desktop experience and develop a hybrid compatibility path for legacy MENUET01/KEX applications.
 
-## Current status
+## Development tracks
 
-The `kolibrix-dev` branch now contains a GitHub Actions workflow for a **bootable foundation ISO**:
+- `kolibrix-rust` — active Rust rewrite foundation.
+- `kolibrix-hybrid` — earlier Linux-based live ISO experiment.
+- `kolibrix-dev` — original KolibriOS/FASM bootable prototype.
 
-- Downloads the official KolibriOS x86 floppy image.
-- Builds the native MENUET01 test app `KXHELLO.KEX` with FASM.
-- Adds the app and KolibriX release information to the disk image.
-- Creates a BIOS-bootable ISO using GRUB and MEMDISK.
-- Checks ISO structure and runs a QEMU boot smoke test.
-- Enforces the 5 GiB ISO size limit.
+The tracks are kept separate while the Rust architecture is developed and tested.
 
-The first ISO is a bootable KolibriOS base with a KolibriX test application. It does **not yet contain the native Windows 98-style desktop shell**. The HTML prototype is only a browser mockup; its windows and folders are not native OS features.
+## Rust foundation status
 
-## Build
+The `kolibrix-rust` branch currently includes:
 
-Open the **Actions** tab and run **Build KolibriX bootable ISO**, or push a change to the `kolibrix-dev` branch. The workflow uploads the ISO as a build artifact. Pushing a tag matching `kolibrix-v*` also publishes a prerelease.
+- A Cargo workspace with a `no_std` kernel-core crate.
+- Shared memory-region primitives for future bootloader and memory-manager integration.
+- A bounds-checked parser for the fixed MENUET01 executable header.
+- The `kx-tool inspect-kex <file.KEX>` command for inspecting legacy executable headers.
+- GitHub Actions checks for formatting, unit tests, and Clippy.
 
-## Planned milestones
+The KEX parser validates metadata only. It does not load or execute legacy binaries. A safe compatibility runtime requires a defined process/address-space model and syscall translation before execution is implemented.
 
-1. Bootable foundation ISO.
-2. Native Windows 98-style desktop shell.
-3. Persistent desktop folders and file manager.
-4. Native Python runtime, editor, and `.py` launcher.
-5. Separate research into Windows PE compatibility.
+## Build and test
 
-## Compatibility
+Install stable Rust, then run:
 
-KolibriOS native applications and Windows PE `.exe` files use different executable formats. Native app support does not imply Windows compatibility.
+```sh
+cargo fmt --all -- --check
+cargo test --workspace --all-targets
+cargo clippy --workspace --all-targets -- -D warnings
+cargo run -p kx-tool
+```
+
+GitHub Actions runs the same checks on pushes to `kolibrix-rust` and pull requests.
+
+## Roadmap
+
+1. Establish and test the Rust workspace and legacy KEX metadata parser.
+2. Select a boot protocol and produce a minimal x86_64 Rust kernel image.
+3. Add serial output, framebuffer, keyboard, and storage drivers.
+4. Implement memory management, scheduling, system calls, and a VFS.
+5. Build a native KolibriOS-inspired desktop and application launcher.
+6. Implement an isolated MENUET01 compatibility runtime with syscall translation.
+7. Produce BIOS/UEFI bootable ISO images and test them in QEMU.
+
+The current Rust foundation is not yet a bootable standalone OS or ISO.
 
 ## Upstream and licensing
 
-- Upstream: [KolibriOS/kolibrios](https://github.com/KolibriOS/kolibrios)
+- Upstream inspiration: [KolibriOS/kolibrios](https://github.com/KolibriOS/kolibrios)
 - Preserve upstream copyright notices and GPL-2.0 license terms when redistributing or modifying upstream components.
