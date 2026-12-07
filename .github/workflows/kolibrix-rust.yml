@@ -1,4 +1,5 @@
 name: KolibriX Rust kernel
+# Boot diagnostics include an explicit kernel-entry trace and a dedicated bootstrap stack.
 
 on:
   push:
