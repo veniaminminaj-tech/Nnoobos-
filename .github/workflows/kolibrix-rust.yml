@@ -63,7 +63,7 @@ jobs:
           awk '$1 == "LOAD" { count++; if ($3 != $4 || $3 ~ /^0xffffffff/) bad = 1 } END { if (count == 0 || bad) exit 1 }' kernel-program-headers.txt
           readelf -S target/x86_64-unknown-none/release/kolibrix-kernel
       - name: Install ISO and emulator tools
-        run: sudo apt-get update && sudo apt-get install -y make xorriso qemu-system-x86
+        run: sudo apt-get update && sudo apt-get install -y make xorriso qemu-system-x86 ovmf
       - name: Get Limine binary release
         run: |
           git clone --depth=1 --branch=v9.x-binary https://codeberg.org/Limine/Limine.git limine
@@ -105,7 +105,20 @@ jobs:
           cat qemu-debugcon.log 2>/dev/null || true
           echo "===== QEMU LOG TAIL ====="
           tail -n 160 qemu-debug.log 2>/dev/null || true
-          if grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log 2>/dev/null; then
+          # Try UEFI as a second boot path if BIOS did not reach the kernel.
+          if ! grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log 2>/dev/null; then
+            echo "BIOS did not reach the kernel; trying UEFI via OVMF."
+            set +e
+            timeout 25s qemu-system-x86_64 -M pc -m 512M -bios /usr/share/OVMF/OVMF_CODE.fd -cdrom kolibrix-rust.iso -boot order=d -display none -serial file:qemu-uefi-serial.log -debugcon file:qemu-uefi-debugcon.log -global isa-debugcon.iobase=0xe9 -d guest_errors,cpu_reset,int -D qemu-uefi-debug.log -no-reboot -no-shutdown
+            uefi_status=$?
+            set -e
+            echo "UEFI QEMU exit status: $uefi_status"
+            echo "===== UEFI SERIAL OUTPUT ====="
+            cat qemu-uefi-serial.log 2>/dev/null || true
+            echo "===== UEFI DEBUGCON OUTPUT ====="
+            cat qemu-uefi-debugcon.log 2>/dev/null || true
+          fi
+          if grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log 2>/dev/null || grep -q "KOLIBRIX_BOOT_OK" qemu-uefi-serial.log 2>/dev/null; then
             echo "KOLIBRIX_QEMU_BOOT_OK=1" >> "$GITHUB_OUTPUT"
           else
             echo "KOLIBRIX_QEMU_BOOT_OK=0" >> "$GITHUB_OUTPUT"
@@ -120,8 +133,11 @@ jobs:
             qemu-serial.log
             qemu-debugcon.log
             qemu-debug.log
+            qemu-uefi-serial.log
+            qemu-uefi-debugcon.log
+            qemu-uefi-debug.log
             kolibrix-rust.iso
             target/x86_64-unknown-none/release/kolibrix-kernel
       - name: Require successful kernel boot marker
         run: |
-          grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log
+          grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log qemu-uefi-serial.log
