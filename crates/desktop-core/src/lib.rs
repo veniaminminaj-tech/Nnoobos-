@@ -321,7 +321,7 @@ mod tests {
         let mut pixels = vec![0; 800 * 600];
         assert!(draw_desktop(&mut pixels, 800, 600, 800));
         assert!(draw_start_menu(&mut pixels, 800, 600, 800));
-        assert!(pixels.iter().any(|pixel| *pixel == PANEL));
+        assert!(pixels.contains(&PANEL));
     }
 
     #[test]
