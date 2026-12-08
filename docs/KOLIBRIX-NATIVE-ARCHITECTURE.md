@@ -69,16 +69,20 @@ dependency of the CLI edition.
 ## Command-line milestones
 
 - kolibrix-shell-core: allocation-free parser with quoted arguments.
-- Kernel console: keyboard input, prompt, command history and serial fallback.
-- Initial built-ins: help, clear, echo, pwd, ls, cd, mkdir, cat, uname and
-  version.
-- Filesystem-backed commands become functional only after the VFS exists.
+- First kernel shell milestone: interactive UART/COM1 prompt using the parser.
+- Current serial built-ins: help, clear, echo, uname and version.
+- Next console milestone: keyboard input and framebuffer text rendering so a
+  normal PC can use the live CLI without a serial terminal.
+- VFS-backed commands (pwd, ls, cd, mkdir, cat) become functional only after
+  the VFS exists.
 - External executable launching comes after process isolation and executable
   loading exist.
 
-The current parser crate does not execute commands or provide a filesystem.
-Those features must not be described as implemented until their kernel
-services and tests exist.
+The parser crate itself does not execute commands or provide a filesystem.
+The kernel currently dispatches only the small built-in command set listed
+above through its serial console. Do not describe VFS, external programs or a
+keyboard-driven graphical console as implemented until their services and
+tests exist.
 
 ## Reliability rules
 
