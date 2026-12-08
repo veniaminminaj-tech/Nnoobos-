@@ -5,18 +5,15 @@
 mod crt;
 
 use core::{arch::{asm, global_asm}, panic::PanicInfo};
+use kolibrix_shell_core::{parse, ParseError};
 
 global_asm!(
     ".global _start",
     ".type _start,@function",
     "_start:",
-    // Do not rely on the bootloader's temporary stack. Establish our own
-    // aligned stack before entering Rust code.
     "lea rsp, [rip + __stack_top]",
     "and rsp, -16",
     "xor rbp, rbp",
-    // Emit an early marker to both the QEMU debug port and COM1 so the
-    // boot path can be diagnosed before Rust initializes the UART.
     "mov dx, 0x3F9",
     "xor al, al",
     "out dx, al",
@@ -54,6 +51,7 @@ global_asm!(
     "hlt",
     "jmp 1b",
 );
+
 use limine::{
     BaseRevision, RequestsEndMarker, RequestsStartMarker,
     framebuffer::FRAMEBUFFER_RGB,
@@ -65,8 +63,6 @@ use limine::{
 static REQUESTS_START: RequestsStartMarker = RequestsStartMarker::new();
 #[used]
 #[unsafe(link_section = ".requests")]
-// Limine v9 supports base revision 3; keep the kernel on this stable
-// compatibility level instead of requesting revision 6 from limine 0.6.x.
 static BASE_REVISION: BaseRevision = BaseRevision::with_revision(3);
 #[used]
 #[unsafe(link_section = ".requests")]
@@ -79,6 +75,7 @@ static MEMMAP_REQUEST: MemmapRequest = MemmapRequest::new();
 static REQUESTS_END: RequestsEndMarker = RequestsEndMarker::new();
 
 const COM1: u16 = 0x3F8;
+const INPUT_CAPACITY: usize = 256;
 
 unsafe fn outb(port: u16, value: u8) {
     unsafe {
@@ -89,6 +86,19 @@ unsafe fn outb(port: u16, value: u8) {
             options(nomem, nostack, preserves_flags)
         );
     }
+}
+
+unsafe fn inb(port: u16) -> u8 {
+    let value: u8;
+    unsafe {
+        asm!(
+            "in al, dx",
+            in("dx") port,
+            out("al") value,
+            options(nomem, nostack, preserves_flags)
+        );
+    }
+    value
 }
 
 fn serial_init() {
@@ -105,8 +115,8 @@ fn serial_init() {
 
 fn serial_byte(byte: u8) {
     unsafe {
+        while inb(COM1 + 5) & 0x20 == 0 {}
         outb(COM1, byte);
-        // QEMU debugcon (I/O port 0xE9) gives a second early-boot trace.
         outb(0xE9, byte);
     }
 }
@@ -117,6 +127,16 @@ fn serial_write(text: &str) {
             serial_byte(b'\r');
         }
         serial_byte(byte);
+    }
+}
+
+fn serial_read_byte() -> u8 {
+    loop {
+        let status = unsafe { inb(COM1 + 5) };
+        if status & 0x01 != 0 {
+            return unsafe { inb(COM1) };
+        }
+        core::hint::spin_loop();
     }
 }
 
@@ -186,6 +206,90 @@ fn draw_boot_desktop() -> bool {
     true
 }
 
+fn execute_command(input: &str) {
+    let line = match parse(input) {
+        Ok(line) => line,
+        Err(ParseError::Empty) => return,
+        Err(ParseError::TooManyTokens) => {
+            serial_write("kolibrix: too many arguments (maximum 8)\n");
+            return;
+        }
+        Err(ParseError::TokenTooLong) => {
+            serial_write("kolibrix: argument is too long (maximum 64 bytes)\n");
+            return;
+        }
+        Err(ParseError::UnclosedQuote) => {
+            serial_write("kolibrix: unclosed quote\n");
+            return;
+        }
+    };
+
+    match line.command().unwrap_or("") {
+        "help" => serial_write(
+            "KolibriX CLI commands:\n  help     Show this help\n  clear    Clear terminal\n  echo     Print text\n  uname    Show system name\n  version  Show version\n",
+        ),
+        "clear" => serial_write("\x1B[2J\x1B[H"),
+        "echo" => {
+            for index in 0..line.argument_count() {
+                if index > 0 {
+                    serial_byte(b' ');
+                }
+                if let Some(argument) = line.argument(index) {
+                    serial_write(argument);
+                }
+            }
+            serial_write("\n");
+        }
+        "uname" => serial_write("KolibriX x86_64 native-rust\n"),
+        "version" => serial_write("KolibriX 0.1.0 (development CLI)\n"),
+        command => {
+            serial_write("kolibrix: command not found: ");
+            serial_write(command);
+            serial_write("\nType 'help' to see available commands.\n");
+        }
+    }
+}
+
+fn run_serial_shell() -> ! {
+    let mut input = [0_u8; INPUT_CAPACITY];
+    serial_write("\nKolibriX CLI ready. Type 'help' for commands.\n");
+    loop {
+        serial_write("kolibrix> ");
+        let mut length = 0_usize;
+        loop {
+            let byte = serial_read_byte();
+            match byte {
+                b'\r' | b'\n' => {
+                    serial_write("\n");
+                    break;
+                }
+                0x08 | 0x7f => {
+                    if length > 0 {
+                        length -= 1;
+                        serial_write("\x08 \x08");
+                    }
+                }
+                0x20..=0x7e | 0x80..=0xff => {
+                    if length < INPUT_CAPACITY {
+                        input[length] = byte;
+                        length += 1;
+                        serial_byte(byte);
+                    } else {
+                        serial_write("\nInput line too long. Maximum is 256 bytes.\n");
+                        length = 0;
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        match core::str::from_utf8(&input[..length]) {
+            Ok(command) => execute_command(command),
+            Err(_) => serial_write("kolibrix: input must be valid UTF-8\n"),
+        }
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn kernel_main() -> ! {
     serial_init();
@@ -208,14 +312,13 @@ pub extern "C" fn kernel_main() -> ! {
     });
 
     if draw_boot_desktop() {
-        serial_write("Framebuffer: 32-bit RGB desktop drawn\n");
+        serial_write("Framebuffer: 32-bit RGB boot screen drawn\n");
     } else {
-        serial_write("Framebuffer: unavailable or unsupported; serial console active\n");
+        serial_write("Framebuffer: unavailable; serial console active\n");
     }
 
     serial_write("KOLIBRIX_BOOT_OK\n");
-    serial_write("KolibriX Rust kernel is running.\n");
-    halt()
+    run_serial_shell()
 }
 
 #[panic_handler]
