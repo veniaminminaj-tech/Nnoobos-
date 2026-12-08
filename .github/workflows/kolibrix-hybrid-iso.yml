@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - kolibrix-hybrid
+      - kolibrix-rust
     paths:
       - "hybrid-live/**"
       - ".github/workflows/kolibrix-hybrid-iso.yml"
@@ -18,7 +19,7 @@ concurrency:
 
 jobs:
   build-iso:
-    name: Build Ubuntu-based live ISO
+    name: Build KolibriX desktop and CLI live ISO
     runs-on: ubuntu-24.04
     timeout-minutes: 180
 
