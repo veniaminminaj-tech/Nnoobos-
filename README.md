@@ -47,11 +47,13 @@ not required by the CLI edition.
 - COM1 serial diagnostics and a Limine memory-map request.
 - A higher-half kernel linker script.
 - An allocation-free native shell command parser (kolibrix-shell-core).
-- A separate `desktop` kernel feature backed by `kolibrix-desktop-core`, which draws the first native framebuffer desktop shell.
+- A separate `desktop` kernel feature backed by `kolibrix-desktop-core`, which draws a macOS-inspired native framebuffer shell with a top menu bar, traffic-light window controls, desktop shortcuts and a centered Dock.
+- Limine autoboot is configured with a zero-second timeout, so the default entry starts without the previous three-second menu delay; quiet/terse boot settings reduce boot-screen noise.
 
 The CLI kernel has an initial interactive serial console with help, clear,
 echo, uname and version. It is a bring-up console, not yet a normal keyboard-
-driven PC terminal. The Desktop renderer draws a welcome window, shortcuts, a launcher menu and
+driven PC terminal. The Desktop renderer draws a macOS-inspired wallpaper, a light top menu bar,
+traffic-light window controls, a centered Dock, shortcuts, a launcher menu and
 basic app placeholder windows. Initial PS/2 keyboard controls are Space/Enter
 to toggle the launcher, F for Files, T for Terminal, S for Settings and Esc
 to close. These are UI placeholders, not functional file/terminal apps; mouse
