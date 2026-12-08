@@ -323,6 +323,107 @@ fn execute_desktop_command(input: &str, output: &mut [u8; 96]) {
 }
 
 #[cfg(feature = "desktop")]
+fn mouse_wait_write() {
+    for _ in 0..100_000 {
+        if unsafe { inb(0x64) } & 0x02 == 0 { return; }
+        core::hint::spin_loop();
+    }
+}
+
+#[cfg(feature = "desktop")]
+fn mouse_send(value: u8) {
+    mouse_wait_write();
+    unsafe { outb(0x64, 0xD4); }
+    mouse_wait_write();
+    unsafe { outb(0x60, value); }
+}
+
+#[cfg(feature = "desktop")]
+fn mouse_init() {
+    mouse_wait_write();
+    unsafe { outb(0x64, 0xA8); } // Enable the PS/2 auxiliary device.
+    mouse_send(0xF4); // Enable mouse data reporting.
+    serial_write("Desktop input: PS/2 mouse polling enabled.\n");
+}
+
+#[cfg(feature = "desktop")]
+fn mouse_read_byte() -> Option<u8> {
+    let status = unsafe { inb(0x64) };
+    if status & 0x21 == 0x21 { Some(unsafe { inb(0x60) }) } else { None }
+}
+
+#[cfg(feature = "desktop")]
+fn render_desktop_with_pointer(
+    menu_open: bool, active_app: u8, browser_page: u8, explorer_folder: u8,
+    terminal_input: &str, terminal_output: &str, mouse_x: usize, mouse_y: usize,
+) -> bool {
+    if !render_desktop(menu_open, active_app, browser_page, explorer_folder, terminal_input, terminal_output) {
+        return false;
+    }
+    let Some(response) = FRAMEBUFFER_REQUEST.response() else { return false; };
+    let Some(framebuffer) = response.framebuffers().first() else { return false; };
+    let width = framebuffer.width as usize;
+    let height = framebuffer.height as usize;
+    let stride = framebuffer.pitch as usize / core::mem::size_of::<u32>();
+    let count = match stride.checked_mul(height) { Some(v) => v, None => return false };
+    let pixels = unsafe { core::slice::from_raw_parts_mut(framebuffer.address() as *mut u32, count) };
+    kolibrix_desktop_core::draw_mouse_pointer(pixels, width, height, stride, mouse_x, mouse_y)
+}
+
+#[cfg(feature = "desktop")]
+fn launch_from_desktop(x: usize, y: usize, width: usize, height: usize, menu_open: &mut bool, active_app: &mut u8, browser_page: &mut u8, explorer_folder: &mut u8, terminal_input: &mut [u8; 64], terminal_input_len: &mut usize) {
+    let bar_y = height.saturating_sub(66);
+    // Windows-style Start control.
+    if y >= bar_y && x <= 42 {
+        *menu_open = !*menu_open;
+        return;
+    }
+    // macOS-like pinned application dock centered on the taskbar.
+    let spacing = 58_usize;
+    let first_center = width.saturating_sub(spacing * 4) / 2;
+    if y >= bar_y && y < height {
+        let index = ((x + spacing / 2).saturating_sub(first_center)) / spacing;
+        if x.abs_diff(first_center + index * spacing) <= 25 && index < 5 {
+            *active_app = match index { 0 => 1, 1 => 2, 2 => 3, 3 => 4, _ => 0 };
+            *menu_open = false;
+            if *active_app == 1 { *explorer_folder = 0; }
+            if *active_app == 2 { terminal_input.fill(0); *terminal_input_len = 0; }
+            if *active_app == 4 { *browser_page = 0; }
+        }
+        return;
+    }
+    // Desktop shortcuts on the left.
+    if x >= 18 && x <= 88 {
+        let app = match y { 55..=145 => 1, 151..=241 => 2, 247..=337 => 3, 343..=433 => 4, _ => 0 };
+        if app != 0 {
+            *active_app = app;
+            *menu_open = false;
+            if app == 1 { *explorer_folder = 0; }
+            if app == 2 { terminal_input.fill(0); *terminal_input_len = 0; }
+            if app == 4 { *browser_page = 0; }
+            return;
+        }
+    }
+    // Start menu app rows.
+    if *menu_open {
+        let menu_width = 260.min(width.saturating_sub(24));
+        let menu_height = 236.min(height.saturating_sub(72));
+        let menu_x = (width - menu_width) / 2;
+        let menu_y = height - 68 - menu_height;
+        if x >= menu_x && x < menu_x + menu_width && y >= menu_y + 68 && y < menu_y + 68 + 5 * 36 {
+            let row = (y - menu_y - 68) / 36;
+            *active_app = match row { 0 => 1, 1 => 2, 2 => 3, 3 => 4, _ => 0 };
+            *menu_open = false;
+            if *active_app == 1 { *explorer_folder = 0; }
+            if *active_app == 2 { terminal_input.fill(0); *terminal_input_len = 0; }
+            if *active_app == 4 { *browser_page = 0; }
+        } else {
+            *menu_open = false;
+        }
+    }
+}
+
+#[cfg(feature = "desktop")]
 fn run_desktop_loop() -> ! {
     let mut menu_open = false;
     let mut active_app = 0_u8;
@@ -331,103 +432,64 @@ fn run_desktop_loop() -> ! {
     let mut terminal_input = [0_u8; 64];
     let mut terminal_input_len = 0_usize;
     let mut terminal_output = [0_u8; 96];
+    let mut mouse_x = 400_usize;
+    let mut mouse_y = 300_usize;
+    let mut packet = [0_u8; 3];
+    let mut packet_len = 0_usize;
+    let mut left_was_down = false;
     set_terminal_output(&mut terminal_output, "TYPE HELP TO LIST COMMANDS");
-    serial_write("Desktop keyboard: PS/2 polling enabled; SPACE opens launcher.\n");
+    mouse_init();
+    serial_write("Desktop: click desktop icons, Start, or pinned taskbar apps to launch.\n");
     loop {
-        if let Some(scancode) = read_keyboard_scancode() {
-            if scancode & 0x80 != 0 {
-                continue;
-            }
-
-            if active_app == 2 {
-                match scancode {
-                    0x01 => {
-                        active_app = 0;
-                        terminal_input.fill(0);
-                        terminal_input_len = 0;
-                        serial_write("Desktop input: closed CLI\\n");
-                    }
-                    0x1C => {
-                        if let Ok(command) = core::str::from_utf8(&terminal_input[..terminal_input_len]) {
-                            execute_desktop_command(command, &mut terminal_output);
-                        }
-                        terminal_input.fill(0);
-                        terminal_input_len = 0;
-                    }
-                    0x0E => {
-                        if terminal_input_len > 0 {
-                            terminal_input_len -= 1;
-                            terminal_input[terminal_input_len] = 0;
-                        }
-                    }
-                    _ => {
-                        if let Some(byte) = keyboard_ascii(scancode) {
-                            if terminal_input_len < terminal_input.len() {
-                                terminal_input[terminal_input_len] = byte;
-                                terminal_input_len += 1;
-                            }
-                        }
+        while let Some(byte) = mouse_read_byte() {
+            if packet_len == 0 && byte & 0x08 == 0 { continue; }
+            packet[packet_len] = byte;
+            packet_len += 1;
+            if packet_len == 3 {
+                let flags = packet[0];
+                let dx = packet[1] as i8 as isize;
+                let dy = packet[2] as i8 as isize;
+                mouse_x = (mouse_x as isize + dx).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.width as isize - 1)).unwrap_or(799)) as usize;
+                mouse_y = (mouse_y as isize - dy).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.height as isize - 1)).unwrap_or(599)) as usize;
+                let left_down = flags & 1 != 0;
+                if left_down && !left_was_down {
+                    if active_app == 0 {
+                        let (w,h) = FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| (f.width as usize, f.height as usize))).unwrap_or((800,600));
+                        launch_from_desktop(mouse_x, mouse_y, w, h, &mut menu_open, &mut active_app, &mut browser_page, &mut explorer_folder, &mut terminal_input, &mut terminal_input_len);
+                    } else if mouse_y < 48 && mouse_x < 72 {
+                        active_app = 0; // macOS-style red close control.
                     }
                 }
-            } else {
-                match scancode {
-                    0x01 => {
-                        active_app = 0;
-                        menu_open = false;
-                        serial_write("Desktop input: closed active window\n");
-                    }
-                    0x39 | 0x1C => {
-                        if active_app != 0 {
-                            active_app = 0;
-                        } else {
-                            menu_open = !menu_open;
-                        }
-                        serial_write("Desktop input: launcher toggled\n");
-                    }
-                    0x21 => {
-                        active_app = 1;
-                        explorer_folder = 0;
-                        menu_open = false;
-                        serial_write("Desktop input: file explorer opened\n");
-                    }
-                    0x14 => {
-                        active_app = 2;
-                        terminal_input.fill(0);
-                        terminal_input_len = 0;
-                        menu_open = false;
-                        serial_write("Desktop input: native CLI opened\n");
-                    }
-                    0x1F => {
-                        active_app = 3;
-                        menu_open = false;
-                        serial_write("Desktop input: settings opened\n");
-                    }
-                    0x30 => {
-                        active_app = 4;
-                        browser_page = 0;
-                        menu_open = false;
-                        serial_write("Desktop input: browser opened\n");
-                    }
-                    0x02..=0x06 if active_app == 1 => {
-                        explorer_folder = scancode - 0x01;
-                    }
-                    0x0E if active_app == 1 => {
-                        explorer_folder = 0;
-                    }
-                    0x02..=0x05 if active_app == 4 => {
-                        browser_page = scancode - 0x02;
-                        serial_write("Browser: offline page changed\n");
-                    }
-                    _ => {}
-                }
+                left_was_down = left_down;
+                packet_len = 0;
             }
-
-            let input = core::str::from_utf8(&terminal_input[..terminal_input_len]).unwrap_or("");
-            let output = core::str::from_utf8(&terminal_output)
-                .unwrap_or("")
-                .trim_end_matches('\0');
-            render_desktop(menu_open, active_app, browser_page, explorer_folder, input, output);
         }
+
+        if let Some(scancode) = read_keyboard_scancode() {
+            if scancode & 0x80 == 0 {
+                if active_app == 2 {
+                    match scancode {
+                        0x01 => { active_app = 0; terminal_input.fill(0); terminal_input_len = 0; }
+                        0x1C => {
+                            if let Ok(command) = core::str::from_utf8(&terminal_input[..terminal_input_len]) {
+                                execute_desktop_command(command, &mut terminal_output);
+                            }
+                            terminal_input.fill(0); terminal_input_len = 0;
+                        }
+                        0x0E => if terminal_input_len > 0 { terminal_input_len -= 1; terminal_input[terminal_input_len] = 0; },
+                        _ => if let Some(byte) = keyboard_ascii(scancode) {
+                            if terminal_input_len < terminal_input.len() { terminal_input[terminal_input_len] = byte; terminal_input_len += 1; }
+                        },
+                    }
+                } else if scancode == 0x01 {
+                    active_app = 0;
+                    menu_open = false;
+                }
+            }
+        }
+        let input = core::str::from_utf8(&terminal_input[..terminal_input_len]).unwrap_or("");
+        let output = core::str::from_utf8(&terminal_output).unwrap_or("").trim_end_matches('\0');
+        render_desktop_with_pointer(menu_open, active_app, browser_page, explorer_folder, input, output, mouse_x, mouse_y);
         core::hint::spin_loop();
     }
 }
