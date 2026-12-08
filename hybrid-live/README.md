@@ -8,7 +8,9 @@ This directory defines the Linux-based hybrid PC build of KolibriX. It is the us
 - PCManFM-Qt file manager
 - FeatherPad text editor and LXImage-Qt image viewer
 - QPS process viewer and Pavucontrol audio settings
-- Breeze and Papirus icon themes, Noto and Ubuntu fonts
+- KolibriX Aurora wallpaper, Papirus icons and a clean dark LXQt theme
+- Top panel with application menu, taskbar, system tray, audio and clock
+- Lightweight Plank dock and Picom compositing for subtle shadows and smooth window transitions
 - NetworkManager, removable-storage support and GVFS
 
 ## CLI section
@@ -22,13 +24,13 @@ The desktop and CLI are separate ways to work: graphical apps are launched from 
 
 ## GRUB and packages
 
-The image includes GRUB BIOS/UEFI utilities and a KolibriX GRUB defaults file for systems where GRUB is installed. The current `iso-hybrid` live image still uses the bootloader selected by live-build for hybrid ISO media; the GRUB defaults are for the installed-system boot configuration, not a claim that the ISO boot menu has already been replaced.
+The live ISO uses GRUB2 for BIOS/UEFI boot. `live-build` first emits a GRUB ISO; the workflow then uses `xorriso` with GRUB's hybrid MBR image and a partition table instead of running Syslinux `isohybrid` against a GRUB image. The separate GRUB defaults file remains available for installed-system configuration.
 
 Packages are listed in `config/package-lists/kolibrix.list.chroot` and installed into the live image during the workflow.
 
 ## Build and test
 
-The GitHub Actions workflow builds the image on Ubuntu 24.04, checks that the ISO is present and below the 5 GiB project limit, and performs a QEMU BIOS boot smoke test.
+The GitHub Actions workflow builds the image on Ubuntu 24.04, creates the hybrid GRUB image, checks the ISO is below the 5 GiB project limit, and runs QEMU boot smoke tests for BIOS and UEFI.
 
 1. Open the repository's **Actions** tab.
 2. Select **KolibriX Hybrid ISO**.
