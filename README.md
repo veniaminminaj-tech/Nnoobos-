@@ -52,12 +52,14 @@ not required by the CLI edition.
 
 The CLI kernel has an initial interactive serial console with help, clear,
 echo, uname and version. It is a bring-up console, not yet a normal keyboard-
-driven PC terminal. The Desktop renderer draws a macOS-inspired wallpaper, a light top menu bar,
-traffic-light window controls, a centered Dock, shortcuts, a launcher menu and
-basic app placeholder windows. Initial PS/2 keyboard controls are Space/Enter
-to toggle the launcher, F for Files, T for Terminal, S for Settings and Esc
-to close. These are UI placeholders, not functional file/terminal apps; mouse
-input, VFS, storage drivers and the installer are not implemented yet.
+driven PC terminal. The Desktop renderer draws a macOS-inspired wallpaper,
+traffic-light window controls, a Windows-style taskbar with Dock-like icon
+magnification, shortcuts, a launcher and app windows. Press B to open
+KolibriX Browser; keys 1-4 switch between its built-in Home, About, Help and
+Network Status pages, and Esc closes it. These are local offline pages only:
+Ethernet/Wi-Fi drivers, TCP/IP, DNS, HTTP and HTTPS are not implemented, so
+public websites cannot be opened yet. Files and Terminal remain placeholders;
+mouse input, VFS, storage drivers and the installer are not implemented yet.
 
 ## Build locally
 
