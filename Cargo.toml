@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/kernel-core", "crates/kx-tool", "crates/kernel", "crates/shell-core"]
+members = ["crates/kernel-core", "crates/kx-tool", "crates/kernel", "crates/shell-core", "crates/desktop-core"]
 
 [workspace.package]
 version = "0.1.0"
