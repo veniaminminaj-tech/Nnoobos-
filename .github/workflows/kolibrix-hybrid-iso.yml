@@ -32,7 +32,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             live-build debootstrap squashfs-tools xorriso \
-            grub-pc-bin grub-efi-amd64-bin mtools \
+            grub-pc-bin grub-efi-amd64-bin mtools syslinux-utils \
             qemu-system-x86 qemu-utils
 
       - name: Configure KolibriX live system
