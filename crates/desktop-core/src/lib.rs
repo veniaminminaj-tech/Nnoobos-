@@ -290,6 +290,7 @@ extern crate std;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::vec;
 
     #[test]
     fn draws_a_desktop_into_valid_framebuffer() {
