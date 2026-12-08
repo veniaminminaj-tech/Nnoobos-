@@ -206,6 +206,34 @@ fn draw_boot_desktop() -> bool {
     true
 }
 
+#[cfg(feature = "desktop")]
+fn draw_native_desktop() -> bool {
+    let Some(response) = FRAMEBUFFER_REQUEST.response() else {
+        return false;
+    };
+    let Some(framebuffer) = response.framebuffers().first() else {
+        return false;
+    };
+    if framebuffer.memory_model != FRAMEBUFFER_RGB || framebuffer.bpp != 32 {
+        return false;
+    }
+
+    let width = framebuffer.width as usize;
+    let height = framebuffer.height as usize;
+    let stride = framebuffer.pitch as usize / core::mem::size_of::<u32>();
+    let Some(pixel_count) = stride.checked_mul(height) else {
+        return false;
+    };
+    if width < 480 || height < 320 || stride < width || pixel_count == 0 {
+        return false;
+    }
+
+    let pixels = framebuffer.address() as *mut u32;
+    // Limine provides a mapped framebuffer region whose size is pitch * height.
+    let buffer = unsafe { core::slice::from_raw_parts_mut(pixels, pixel_count) };
+    kolibrix_desktop_core::draw_desktop(buffer, width, height, stride)
+}
+
 fn execute_command(input: &str) {
     let line = match parse(input) {
         Ok(line) => line,
@@ -311,13 +339,27 @@ pub extern "C" fn kernel_main() -> ! {
         "Memory map: not available\n"
     });
 
-    if draw_boot_desktop() {
-        serial_write("Framebuffer: 32-bit RGB boot screen drawn\n");
-    } else {
-        serial_write("Framebuffer: unavailable; serial console active\n");
+    #[cfg(feature = "desktop")]
+    {
+        if draw_native_desktop() {
+            serial_write("Desktop: native framebuffer shell drawn\\n");
+            serial_write("KOLIBRIX_DESKTOP_READY\\n");
+        } else {
+            serial_write("Desktop: framebuffer unavailable or unsupported\\n");
+            serial_write("KOLIBRIX_DESKTOP_FALLBACK\\n");
+        }
     }
 
-    serial_write("KOLIBRIX_BOOT_OK\n");
+    #[cfg(not(feature = "desktop"))]
+    {
+        if draw_boot_desktop() {
+            serial_write("Framebuffer: 32-bit RGB boot screen drawn\\n");
+        } else {
+            serial_write("Framebuffer: unavailable; serial console active\\n");
+        }
+    }
+
+    serial_write("KOLIBRIX_BOOT_OK\\n");
     run_serial_shell()
 }
 
