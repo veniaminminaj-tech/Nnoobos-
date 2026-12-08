@@ -245,30 +245,34 @@ pub fn draw_taskbar_with_hover(pixels: &mut [u32], width: usize, height: usize, 
 fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>) {
     let width = canvas.width;
     let height = canvas.height;
-    let bar_height = 62.min(height);
+    let bar_height = 66.min(height);
     let bar_y = height - bar_height;
 
-    // A Windows-like edge-to-edge taskbar with a subtle glass-style surface.
-    canvas.rect(0, bar_y, width, bar_height, 0x00E9EEF5);
+    // Windows-style full-width taskbar with a light acrylic-like surface.
+    canvas.rect(0, bar_y, width, bar_height, 0x00E8EDF4);
     canvas.rect(0, bar_y, width, 1, 0x00FFFFFF);
-    canvas.rect(0, bar_y + 1, width, 1, 0x00D4DDE8);
+    canvas.rect(0, bar_y + 1, width, 1, 0x00D1DAE5);
 
-    // Start button on the left.
-    let start_x = 22;
-    let start_y = bar_y + 21;
+    // Start button and compact search field stay on the left, like Windows.
     let blue = 0x003B82D6;
+    let start_x = 20;
+    let start_y = bar_y + 24;
     canvas.rect(start_x, start_y, 8, 8, blue);
     canvas.rect(start_x + 10, start_y, 8, 8, blue);
     canvas.rect(start_x, start_y + 10, 8, 8, blue);
     canvas.rect(start_x + 10, start_y + 10, 8, 8, blue);
+    canvas.round_rect(52, bar_y + 17, 142, 32, 15, 0x00DCE4EE);
+    canvas.circle(68, bar_y + 31, 5, MUTED);
+    canvas.circle(68, bar_y + 31, 3, 0x00DCE4EE);
+    canvas.rect(72, bar_y + 35, 2, 5, MUTED);
+    canvas.text(84, bar_y + 30, "SEARCH", 1, MUTED);
 
-    // Centered pinned apps. Nearby icons grow smoothly toward the pointer.
+    // Centered pinned apps use macOS-style magnification near the pointer.
     let colors = [BLUE, GREEN, ORANGE, 0x008B78D1, 0x00D66C91];
-    let marks = [0_u8, 1, 2, 0, 1];
     let spacing = 58_usize;
     let group_width = spacing * (colors.len() - 1);
     let first_center = width.saturating_sub(group_width) / 2;
-    for index in 0..colors.len() {
+    for (index, color) in colors.iter().enumerate() {
         let center_x = first_center + index * spacing;
         let distance = hover_x.map_or(usize::MAX, |pointer| pointer.abs_diff(center_x));
         let growth = if distance < 66 {
@@ -279,20 +283,20 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>) {
         let size = 32 + growth;
         let x = center_x.saturating_sub(size / 2);
         let y = bar_y + (bar_height.saturating_sub(size)) / 2;
-        canvas.round_rect(x + 1, y + 2, size, size, 8, 0x003B4B60);
-        canvas.round_rect(x, y, size, size, 8, colors[index]);
+        canvas.round_rect(x + 1, y + 2, size, size, 9, 0x003B4B60);
+        canvas.round_rect(x, y, size, size, 9, *color);
         let inset = size / 4;
         canvas.round_rect(x + inset, y + inset, size - inset * 2, size - inset * 2, 4, WHITE);
-        canvas.rect(x + size / 3, y + size / 2, size / 3, 2, colors[index]);
-        // Small running-app indicator.
+        canvas.rect(x + size / 3, y + size / 2, size / 3, 2, *color);
+        // Running-app indicator.
         canvas.round_rect(center_x.saturating_sub(3), bar_y + bar_height - 7, 6, 2, 1, BLUE_DARK);
-        let _ = marks[index];
     }
 
-    // Compact system-tray mark on the right.
-    canvas.circle(width.saturating_sub(54), bar_y + 30, 4, MUTED);
-    canvas.circle(width.saturating_sub(40), bar_y + 30, 4, MUTED);
-    canvas.text(width.saturating_sub(27), bar_y + 27, "KX", 1, TEXT);
+    // Windows-like notification area on the right.
+    canvas.circle(width.saturating_sub(78), bar_y + 31, 4, MUTED);
+    canvas.circle(width.saturating_sub(64), bar_y + 31, 4, MUTED);
+    canvas.rect(width.saturating_sub(49), bar_y + 26, 3, 10, MUTED);
+    canvas.text(width.saturating_sub(36), bar_y + 28, "KX", 1, TEXT);
 }
 
 fn valid_buffer(pixels_len: usize, width: usize, height: usize, stride: usize) -> bool {
