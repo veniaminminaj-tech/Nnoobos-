@@ -189,7 +189,7 @@ mod tests {
 
     #[test]
     fn supports_escaped_quote_inside_double_quotes() {
-        let line = parse("echo \\"say \\\\"hello\\\\"\\"").unwrap();
-        assert_eq!(line.argument(0), Some("say \\"hello\\""));
+        let line = parse(r#"echo "say \"hello\"""#).unwrap();
+        assert_eq!(line.argument(0), Some("say \"hello\""));
     }
 }
