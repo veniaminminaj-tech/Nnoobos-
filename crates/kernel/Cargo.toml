@@ -12,9 +12,14 @@ path = "src/main.rs"
 test = false
 bench = false
 
+[features]
+default = []
+desktop = ["dep:kolibrix-desktop-core"]
+
 [dependencies]
 limine = "0.6.5"
 kolibrix-shell-core = { path = "../shell-core" }
+kolibrix-desktop-core = { path = "../desktop-core", optional = true }
 
 [lints]
 workspace = true
