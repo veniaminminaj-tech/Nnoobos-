@@ -159,6 +159,86 @@ jobs:
           else
             echo "KOLIBRIX_QEMU_BOOT_OK=0" >> "$GITHUB_OUTPUT"
           fi
+      - name: Smoke-test interactive CLI over serial
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import socket
+          import subprocess
+          import time
+
+          socket_path = "/tmp/kolibrix-cli.sock"
+          try:
+              os.unlink(socket_path)
+          except FileNotFoundError:
+              pass
+
+          qemu = subprocess.Popen([
+              "qemu-system-x86_64", "-M", "pc", "-m", "512M",
+              "-cdrom", "kolibrix-rust.iso", "-boot", "order=d",
+              "-display", "none", "-monitor", "none",
+              "-serial", f"unix:{socket_path},server=on,wait=off",
+              "-no-reboot", "-no-shutdown",
+          ])
+          transcript = bytearray()
+          try:
+              connection = None
+              deadline = time.time() + 20
+              while time.time() < deadline and connection is None:
+                  if qemu.poll() is not None:
+                      raise RuntimeError(f"QEMU exited early: {qemu.returncode}")
+                  try:
+                      connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                      connection.settimeout(0.5)
+                      connection.connect(socket_path)
+                  except (FileNotFoundError, ConnectionRefusedError, socket.timeout):
+                      if connection:
+                          connection.close()
+                      connection = None
+                      time.sleep(0.1)
+              if connection is None:
+                  raise TimeoutError("QEMU serial socket did not become available")
+
+              connection.settimeout(1)
+              time.sleep(2)
+              try:
+                  transcript.extend(connection.recv(8192))
+              except socket.timeout:
+                  pass
+
+              for command in (b"help\r", b'echo "hello KolibriX"\r',
+                              b"uname\r", b"version\r"):
+                  connection.sendall(command)
+                  time.sleep(0.3)
+                  try:
+                      while True:
+                          transcript.extend(connection.recv(8192))
+                  except socket.timeout:
+                      pass
+
+              output = transcript.decode("utf-8", errors="replace")
+              print(output)
+              required = [
+                  "KolibriX CLI ready",
+                  "KolibriX CLI commands:",
+                  "hello KolibriX",
+                  "KolibriX x86_64 native-rust",
+                  "KolibriX 0.1.0",
+              ]
+              missing = [item for item in required if item not in output]
+              if missing:
+                  raise AssertionError(f"CLI smoke test missing output: {missing}")
+          finally:
+              if connection is not None:
+                  connection.close()
+              qemu.terminate()
+              try:
+                  qemu.wait(timeout=5)
+              except subprocess.TimeoutExpired:
+                  qemu.kill()
+                  qemu.wait()
+          PY
       - name: Upload boot diagnostics
         if: always()
         uses: actions/upload-artifact@v4
