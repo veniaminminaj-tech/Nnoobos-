@@ -297,19 +297,86 @@ jobs:
           size=$(stat -c%s kolibrix-desktop.iso)
           echo "KolibriX Desktop base ISO: $size bytes"
           test "$size" -le $((1024 * 1024 * 1024))
-      - name: Boot KolibriX Desktop in QEMU
+      - name: Boot and interact with KolibriX Desktop in QEMU
         shell: bash
         run: |
-          set +e
-          timeout 20s qemu-system-x86_64 -M pc -m 512M \
-            -cdrom kolibrix-desktop.iso -boot order=d -display none \
-            -serial file:desktop-serial.log -no-reboot -no-shutdown
-          qemu_status=$?
-          set -e
-          echo "Desktop QEMU exit status: $qemu_status"
-          cat desktop-serial.log
-          grep -q "KOLIBRIX_DESKTOP_READY" desktop-serial.log
-          grep -q "KOLIBRIX_BOOT_OK" desktop-serial.log
+          python3 - <<'PY'
+          import os
+          import socket
+          import subprocess
+          import time
+          from pathlib import Path
+
+          serial_log = Path("desktop-serial.log")
+          monitor_path = "/tmp/kolibrix-desktop-monitor.sock"
+          try:
+              os.unlink(monitor_path)
+          except FileNotFoundError:
+              pass
+
+          qemu = subprocess.Popen([
+              "qemu-system-x86_64", "-M", "pc", "-m", "512M",
+              "-cdrom", "kolibrix-desktop.iso", "-boot", "order=d",
+              "-display", "none", "-serial", f"file:{serial_log}",
+              "-monitor", f"unix:{monitor_path},server=on,wait=off",
+              "-no-reboot", "-no-shutdown",
+          ])
+          monitor = None
+          try:
+              deadline = time.time() + 20
+              while time.time() < deadline:
+                  if qemu.poll() is not None:
+                      raise RuntimeError(f"QEMU exited early: {qemu.returncode}")
+                  if serial_log.exists() and "KOLIBRIX_DESKTOP_READY" in serial_log.read_text(errors="replace"):
+                      break
+                  time.sleep(0.1)
+              else:
+                  raise TimeoutError("Desktop did not reach KOLIBRIX_DESKTOP_READY")
+
+              deadline = time.time() + 5
+              while time.time() < deadline and monitor is None:
+                  try:
+                      monitor = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                      monitor.settimeout(1)
+                      monitor.connect(monitor_path)
+                  except (FileNotFoundError, ConnectionRefusedError, socket.timeout):
+                      if monitor:
+                          monitor.close()
+                      monitor = None
+                      time.sleep(0.1)
+              if monitor is None:
+                  raise TimeoutError("QEMU monitor socket did not become available")
+
+              time.sleep(0.2)
+              monitor.sendall(b"sendkey spc\n")
+              time.sleep(0.5)
+              monitor.sendall(b"sendkey f\n")
+              time.sleep(0.5)
+              monitor.sendall(b"sendkey esc\n")
+              time.sleep(0.5)
+
+              output = serial_log.read_text(errors="replace")
+              print(output)
+              required = [
+                  "KOLIBRIX_DESKTOP_READY",
+                  "KOLIBRIX_BOOT_OK",
+                  "Desktop input: launcher toggled",
+                  "Desktop input: files opened",
+                  "Desktop input: closed active window",
+              ]
+              missing = [item for item in required if item not in output]
+              if missing:
+                  raise AssertionError(f"Desktop smoke test missing output: {missing}")
+          finally:
+              if monitor is not None:
+                  monitor.close()
+              qemu.terminate()
+              try:
+                  qemu.wait(timeout=5)
+              except subprocess.TimeoutExpired:
+                  qemu.kill()
+                  qemu.wait()
+          PY
       - name: Upload KolibriX Desktop ISO
         uses: actions/upload-artifact@v4
         with:
