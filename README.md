@@ -58,8 +58,12 @@ magnification, shortcuts, a launcher and app windows. Press B to open
 KolibriX Browser; keys 1-4 switch between its built-in Home, About, Help and
 Network Status pages, and Esc closes it. These are local offline pages only:
 Ethernet/Wi-Fi drivers, TCP/IP, DNS, HTTP and HTTPS are not implemented, so
-public websites cannot be opened yet. Files and Terminal remain placeholders;
-mouse input, VFS, storage drivers and the installer are not implemented yet.
+public websites cannot be opened yet. File Explorer opens with virtual root folders (BOOT, SYSTEM, APPS, USERS and
+TMP); folder navigation is available, but real file access awaits VFS and
+storage drivers. KX CLI is an interactive on-screen terminal with help, echo,
+clear, ls, pwd, whoami, uname and version commands; ls currently reports
+virtual folders only. Mouse input, VFS, storage drivers and the installer are
+not implemented yet.
 
 ## Build locally
 
