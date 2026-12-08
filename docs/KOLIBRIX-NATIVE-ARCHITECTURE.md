@@ -64,7 +64,9 @@ cover valid framebuffer dimensions, stride handling and invalid buffers.
 The CI workflow builds a separate Desktop kernel and ISO, boots it in QEMU,
 and requires both `KOLIBRIX_DESKTOP_READY` and `KOLIBRIX_BOOT_OK` markers.
 This is a graphical bring-up image, not yet a complete installable operating
-system. Mouse/keyboard input, window movement, real terminal/files apps,
+system. Initial PS/2 keyboard polling supports Space/Enter to toggle the
+launcher, F/T/S to show Files/Terminal/Settings placeholder windows, and Esc
+to close. Mouse input, movable/resizable windows, real applications,
 storage/VFS, persistent settings and the disk installer remain unimplemented.
 The Desktop ISO is a bootable development preview, not yet an installer.
 
@@ -77,7 +79,7 @@ The Desktop ISO is a bootable development preview, not yet an installer.
 5. Virtual filesystem and a small native userspace ABI.
 6. Native command interpreter and built-in commands.
 7. Native framebuffer desktop renderer (first static shell now implemented).
-8. Keyboard/mouse input, compositor/window manager and native applications.
+8. Mouse input, movable/resizable windows, compositor and native applications.
 9. Desktop installer and disk/partition management, added only after stable
    storage drivers and filesystem support.
 9. Optional Linux compatibility layer only after the native system is stable.
