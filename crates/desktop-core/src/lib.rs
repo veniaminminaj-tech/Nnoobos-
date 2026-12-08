@@ -194,7 +194,7 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
 
     let content_x = window_x + rail_width + 24;
     let content_y = window_y + 72;
-    if window_height >= 280 && tile_width_fits(window_width, rail_width) {
+    if window_height >= 280 && window_width.saturating_sub(rail_width + 58) >= 240 {
         canvas.text(content_x, content_y, "A FRESH DESKTOP", 2, TEXT);
         canvas.text(content_x, content_y + 30, "A lightweight Rust operating system.", 1, MUTED);
         canvas.rect(content_x, content_y + 56, window_width.saturating_sub(rail_width + 48), 1, 0x00D8DEE7);
