@@ -295,7 +295,7 @@ mod tests {
     fn draws_a_desktop_into_valid_framebuffer() {
         let mut pixels = vec![0; 800 * 600];
         assert!(draw_desktop(&mut pixels, 800, 600, 800));
-        assert_eq!(pixels[0], BACKGROUND);
+        assert_eq!(pixels[50 * 800 + 10], BACKGROUND);
         assert!(pixels.iter().any(|pixel| *pixel == BLUE));
         assert!(pixels.iter().any(|pixel| *pixel == PANEL));
     }
@@ -313,5 +313,21 @@ mod tests {
         let mut pixels = vec![0; 804 * 600];
         assert!(draw_desktop(&mut pixels, 800, 600, 804));
         assert_eq!(pixels[800], 0);
+    }
+
+    #[test]
+    fn draws_launcher_menu_overlay() {
+        let mut pixels = vec![0; 800 * 600];
+        assert!(draw_desktop(&mut pixels, 800, 600, 800));
+        assert!(draw_start_menu(&mut pixels, 800, 600, 800));
+        assert!(pixels.iter().any(|pixel| *pixel == PANEL));
+    }
+
+    #[test]
+    fn draws_app_window_overlay() {
+        let mut pixels = vec![0; 800 * 600];
+        assert!(draw_desktop(&mut pixels, 800, 600, 800));
+        assert!(draw_app_window(&mut pixels, 800, 600, 800, 2));
+        assert!(!draw_app_window(&mut pixels, 800, 600, 800, 0));
     }
 }
