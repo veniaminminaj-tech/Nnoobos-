@@ -257,3 +257,16 @@ jobs:
       - name: Require successful kernel boot marker
         run: |
           grep -q "KOLIBRIX_BOOT_OK" qemu-serial.log qemu-uefi-serial.log
+      - name: Check CLI live image size budget
+        run: |
+          size=$(stat -c%s kolibrix-rust.iso)
+          max_size=$((100 * 1024 * 1024))
+          echo "KolibriX CLI live ISO: $size bytes"
+          test "$size" -le "$max_size"
+          cp kolibrix-rust.iso kolibrix-cli-preview.iso
+      - name: Publish bootable CLI preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: kolibrix-cli-preview
+          path: kolibrix-cli-preview.iso
+          if-no-files-found: error
