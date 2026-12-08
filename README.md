@@ -49,9 +49,11 @@ not required by the CLI edition.
 - A higher-half kernel linker script.
 - An allocation-free native shell command parser (kolibrix-shell-core).
 
-The shell parser is not yet an interactive terminal and does not execute
-commands. Keyboard input, VFS, command implementations, processes, the native
-GUI and the Desktop installer remain future milestones.
+The kernel now has an initial interactive serial CLI using the native parser.
+It supports help, clear, echo, uname and version over COM1; it is an early
+bring-up console, not yet a normal keyboard-driven PC terminal. PS/2/USB
+keyboard input, framebuffer text rendering, VFS, filesystem commands,
+processes, the native GUI and the Desktop installer remain future milestones.
 
 ## Build locally
 
@@ -72,7 +74,7 @@ not proof of a successful boot.
 1. Stable BIOS/UEFI boot and serial/framebuffer diagnostics.
 2. Physical memory manager, interrupts and timer.
 3. Keyboard, pointer and storage drivers.
-4. VFS and native live command-line interface.
+4. Keyboard/framebuffer console, then VFS and native live command-line interface.
 5. Scheduler, processes and system calls.
 6. Native graphical desktop for the installable Desktop edition.
 7. Safe Desktop installer with disk selection and explicit confirmation.
