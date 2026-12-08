@@ -444,6 +444,22 @@ pub fn draw_terminal_window(
     true
 }
 
+
+/// Draw a simple high-contrast desktop mouse pointer.
+pub fn draw_mouse_pointer(pixels: &mut [u32], width: usize, height: usize, stride: usize, x: usize, y: usize) -> bool {
+    if !valid_buffer(pixels.len(), width, height, stride) { return false; }
+    let mut canvas = Canvas { pixels, width, height, stride };
+    for offset in 0..14 {
+        canvas.rect(x, y + offset, 2, 1, 0x00000000);
+        canvas.rect(x + offset / 2, y + offset, 2, 1, 0x00000000);
+    }
+    for offset in 1..13 {
+        canvas.rect(x + 1, y + offset, 1, 1, WHITE);
+        canvas.rect(x + offset / 2 + 1, y + offset, 1, 1, WHITE);
+    }
+    true
+}
+
 /// Draw KolibriX Browser with built-in offline pages.
 /// Page IDs: 0 home, 1 about, 2 help, 3 network status.
 pub fn draw_browser_window(
