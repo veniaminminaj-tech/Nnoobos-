@@ -1,28 +1,50 @@
 # KolibriX
 
-KolibriX is a Rust-led operating-system rewrite inspired by KolibriOS. The goal is a compact native desktop with a hybrid compatibility path for legacy MENUET01/KEX applications.
+KolibriX is a native, Rust-led x86_64 operating system inspired by KolibriOS.
+Its primary goal is a compact native system, not a Linux distribution with a
+customized desktop.
+
+## Editions
+
+- **KolibriX Nano** — target image budget: 100 MB.
+- **KolibriX Desktop** — target image budget: at most 1 GB, using a native GUI.
+
+These are engineering targets, not current artifact-size claims. CI must
+measure and enforce the budgets.
 
 ## Development tracks
 
-- `kolibrix-rust` — Rust kernel rewrite.
-- `kolibrix-hybrid` — separate Linux-based live ISO experiment.
-- `kolibrix-dev` — original KolibriOS/FASM prototype.
+- kolibrix-rust — native Rust kernel and system.
+- kolibrix-hybrid — separate Lubuntu/Ubuntu-based experiment, retained for
+  reference; it is not the base of Nano or Native Desktop.
+- kolibrix-dev — original KolibriOS/FASM prototype.
+
+## Lubuntu command-line reference
+
+Only the command-line experience is used as a reference: familiar terminal
+workflow, shell conventions and command names. KolibriX will implement native
+commands and a native shell. It does not bundle the Lubuntu desktop, Ubuntu
+root filesystem, APT/dpkg, systemd, Linux kernel, LXQt, Plank or Picom.
+
+Linux executables cannot run directly on a native Rust kernel without Linux
+system-call compatibility. Such compatibility is optional future work and is
+not required by Nano.
 
 ## Current Rust milestone
 
-- A `no_std` x86_64 kernel using the Limine boot protocol.
+- A no_std x86_64 kernel using the Limine boot protocol.
 - COM1 serial diagnostics and a Limine memory-map request.
 - A basic 32-bit RGB framebuffer boot splash.
-- A linker script for the high-half x86_64 kernel.
-- A hybrid BIOS/UEFI ISO build and QEMU boot smoke test in GitHub Actions.
-- Architecture-independent kernel primitives and a bounds-checked MENUET01 header parser.
-- `kx-tool inspect-kex <file.KEX>` for inspecting legacy executable headers.
+- A higher-half kernel linker script.
+- An allocation-free native shell command parser (kolibrix-shell-core).
 
-The KEX parser inspects metadata only; it does not execute legacy binaries. Compatibility execution will be implemented only after process isolation and syscall translation exist.
+The shell parser is not yet an interactive terminal and does not execute
+commands. Keyboard input, VFS, command implementations, processes and the
+native GUI remain future milestones.
 
 ## Build locally
 
-Install the nightly Rust toolchain with the `rust-src` component, then run:
+Install the nightly Rust toolchain with the rust-src component, then run:
 
 ```sh
 cargo fmt --all -- --check
@@ -30,20 +52,27 @@ cargo test --target x86_64-unknown-linux-gnu --workspace --exclude kolibrix-kern
 cargo build --release -p kolibrix-kernel
 ```
 
-GitHub Actions assembles a bootable ISO, tests it in QEMU, and uploads the ISO and kernel ELF as workflow artifacts. Check the Actions run for the artifact after the QEMU smoke test passes.
+GitHub Actions builds the kernel and tests its boot path in QEMU. Check the
+Actions run for actual results and artifacts; a successful compile alone is
+not proof of a successful boot.
 
 ## Roadmap
 
-1. Bootable x86_64 kernel and serial/framebuffer output.
-2. Physical memory manager and interrupt handling.
-3. Keyboard, mouse, storage, and timer drivers.
-4. Scheduler, processes, system calls, and VFS.
-5. Native KolibriOS-inspired desktop and shell.
-6. Isolated MENUET01/KEX compatibility runtime.
-7. More complete BIOS/UEFI support and release images.
+1. Stable BIOS/UEFI boot and serial/framebuffer diagnostics.
+2. Physical memory manager, interrupts and timer.
+3. Keyboard, pointer and storage drivers.
+4. VFS and native command-line interface.
+5. Scheduler, processes and system calls.
+6. Native graphical desktop for the 1 GB edition.
+7. Optional isolated MENUET01/KEX and Linux compatibility layers.
+
+## Architecture
+
+See docs/KOLIBRIX-NATIVE-ARCHITECTURE.md.
 
 ## Upstream and licensing
 
 - KolibriOS inspiration: https://github.com/KolibriOS/kolibrios
 - Limine boot protocol: https://github.com/limine-bootloader/limine
-- Preserve upstream copyright notices and GPL-2.0 terms when modifying or redistributing KolibriOS-derived components.
+- Preserve upstream copyright notices and GPL-2.0 terms when modifying or
+  redistributing KolibriOS-derived components.
