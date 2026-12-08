@@ -207,7 +207,7 @@ fn draw_boot_desktop() -> bool {
 }
 
 #[cfg(feature = "desktop")]
-fn draw_native_desktop() -> bool {
+fn render_desktop(menu_open: bool, active_app: u8) -> bool {
     let Some(response) = FRAMEBUFFER_REQUEST.response() else {
         return false;
     };
@@ -231,7 +231,73 @@ fn draw_native_desktop() -> bool {
     let pixels = framebuffer.address() as *mut u32;
     // Limine provides a mapped framebuffer region whose size is pitch * height.
     let buffer = unsafe { core::slice::from_raw_parts_mut(pixels, pixel_count) };
-    kolibrix_desktop_core::draw_desktop(buffer, width, height, stride)
+    if !kolibrix_desktop_core::draw_desktop(buffer, width, height, stride) {
+        return false;
+    }
+    if menu_open {
+        kolibrix_desktop_core::draw_start_menu(buffer, width, height, stride);
+    }
+    if active_app != 0 {
+        kolibrix_desktop_core::draw_app_window(buffer, width, height, stride, active_app);
+    }
+    true
+}
+
+#[cfg(feature = "desktop")]
+fn draw_native_desktop() -> bool {
+    render_desktop(false, 0)
+}
+
+#[cfg(feature = "desktop")]
+fn read_keyboard_scancode() -> Option<u8> {
+    let status = unsafe { inb(0x64) };
+    if status & 0x01 != 0 && status & 0x20 == 0 {
+        Some(unsafe { inb(0x60) })
+    } else {
+        None
+    }
+}
+
+#[cfg(feature = "desktop")]
+fn run_desktop_loop() -> ! {
+    let mut menu_open = false;
+    let mut active_app = 0_u8;
+    serial_write("Desktop keyboard: PS/2 polling enabled; SPACE opens launcher.\n");
+    loop {
+        if let Some(scancode) = read_keyboard_scancode() {
+            if scancode & 0x80 != 0 {
+                continue;
+            }
+            match scancode {
+                0x01 => {
+                    active_app = 0;
+                    menu_open = false;
+                }
+                0x39 | 0x1C => {
+                    if active_app != 0 {
+                        active_app = 0;
+                    } else {
+                        menu_open = !menu_open;
+                    }
+                }
+                0x21 => {
+                    active_app = 1;
+                    menu_open = false;
+                }
+                0x14 => {
+                    active_app = 2;
+                    menu_open = false;
+                }
+                0x1F => {
+                    active_app = 3;
+                    menu_open = false;
+                }
+                _ => {}
+            }
+            render_desktop(menu_open, active_app);
+        }
+        core::hint::spin_loop();
+    }
 }
 
 fn execute_command(input: &str) {
@@ -360,6 +426,9 @@ pub extern "C" fn kernel_main() -> ! {
     }
 
     serial_write("KOLIBRIX_BOOT_OK\\n");
+    #[cfg(feature = "desktop")]
+    run_desktop_loop();
+    #[cfg(not(feature = "desktop"))]
     run_serial_shell()
 }
 
