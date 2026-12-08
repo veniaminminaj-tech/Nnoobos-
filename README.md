@@ -51,9 +51,11 @@ not required by the CLI edition.
 
 The CLI kernel has an initial interactive serial console with help, clear,
 echo, uname and version. It is a bring-up console, not yet a normal keyboard-
-driven PC terminal. The Desktop renderer currently draws a static welcome
-window, desktop shortcuts and a taskbar; mouse/keyboard interaction, real
-applications, VFS, storage drivers and the installer are not implemented yet.
+driven PC terminal. The Desktop renderer draws a welcome window, shortcuts, a launcher menu and
+basic app placeholder windows. Initial PS/2 keyboard controls are Space/Enter
+to toggle the launcher, F for Files, T for Terminal, S for Settings and Esc
+to close. These are UI placeholders, not functional file/terminal apps; mouse
+input, VFS, storage drivers and the installer are not implemented yet.
 
 ## Build locally
 
