@@ -454,11 +454,37 @@ fn run_desktop_loop() -> ! {
                 mouse_y = (mouse_y as isize - dy).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.height as isize - 1)).unwrap_or(599)) as usize;
                 let left_down = flags & 1 != 0;
                 if left_down && !left_was_down {
+                    let (w, h) = FRAMEBUFFER_REQUEST.response()
+                        .and_then(|r| r.framebuffers().first().map(|f| (f.width as usize, f.height as usize)))
+                        .unwrap_or((800, 600));
                     if active_app == 0 {
-                        let (w,h) = FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| (f.width as usize, f.height as usize))).unwrap_or((800,600));
+                        // All app launching is mouse-driven: desktop icons, Start menu and taskbar dock.
                         launch_from_desktop(mouse_x, mouse_y, w, h, &mut menu_open, &mut active_app, &mut browser_page, &mut explorer_folder, &mut terminal_input, &mut terminal_input_len);
-                    } else if mouse_y < 48 && mouse_x < 72 {
-                        active_app = 0; // macOS-style red close control.
+                    } else {
+                        // Every app window uses the same centered title bar and macOS traffic-light controls.
+                        let (panel_width, panel_height) = match active_app {
+                            1 => (680_usize.min(w.saturating_sub(40)), 420_usize.min(h.saturating_sub(90))),
+                            2 => (700_usize.min(w.saturating_sub(40)), 420_usize.min(h.saturating_sub(90))),
+                            4 => (700_usize.min(w.saturating_sub(40)), 420_usize.min(h.saturating_sub(90))),
+                            _ => (440_usize.min(w.saturating_sub(60)), 250_usize.min(h.saturating_sub(80))),
+                        };
+                        let wx = (w - panel_width) / 2;
+                        let wy = (h - panel_height) / 2;
+                        if mouse_x >= wx + 10 && mouse_x <= wx + 30
+                            && mouse_y >= wy + 10 && mouse_y <= wy + 30 {
+                            active_app = 0;
+                            menu_open = false;
+                        } else if active_app == 1 {
+                            // Click the Explorer sidebar to change folders; no number-key shortcuts.
+                            if mouse_x >= wx + 22 && mouse_x <= wx + 160
+                                && mouse_y >= wy + 149 && mouse_y < wy + 154 + 6 * 30 {
+                                explorer_folder = ((mouse_y - wy - 149) / 30).min(5) as u8;
+                            } else if explorer_folder == 0
+                                && mouse_x >= wx + 188 && mouse_x < wx + panel_width - 16
+                                && mouse_y >= wy + 168 && mouse_y < wy + 176 + 5 * 34 {
+                                explorer_folder = (((mouse_y - wy - 168) / 34) + 1).min(5) as u8;
+                            }
+                        }
                     }
                 }
                 left_was_down = left_down;
@@ -469,8 +495,9 @@ fn run_desktop_loop() -> ! {
         if let Some(scancode) = read_keyboard_scancode() {
             if scancode & 0x80 == 0 {
                 if active_app == 2 {
+                    // Keyboard input is reserved for typing commands inside the Terminal.
+                    // Opening, switching and closing desktop apps are mouse-only actions.
                     match scancode {
-                        0x01 => { active_app = 0; terminal_input.fill(0); terminal_input_len = 0; }
                         0x1C => {
                             if let Ok(command) = core::str::from_utf8(&terminal_input[..terminal_input_len]) {
                                 execute_desktop_command(command, &mut terminal_output);
@@ -482,9 +509,6 @@ fn run_desktop_loop() -> ! {
                             if terminal_input_len < terminal_input.len() { terminal_input[terminal_input_len] = byte; terminal_input_len += 1; }
                         },
                     }
-                } else if scancode == 0x01 {
-                    active_app = 0;
-                    menu_open = false;
                 }
             }
         }
