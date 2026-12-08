@@ -623,7 +623,7 @@ mod tests {
 
     #[test]
     fn taskbar_hover_magnifies_icons_without_invalidating_framebuffer() {
-        let mut pixels = vec![0; 800 * 600];
+        let mut pixels = vec![0; 1920 * 1080];
         assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
         let before = pixels.clone();
         assert!(draw_taskbar_with_hover(&mut pixels, 1920, 1080, 1920, 960));
@@ -633,7 +633,7 @@ mod tests {
 
     #[test]
     fn draws_launcher_menu_overlay() {
-        let mut pixels = vec![0; 800 * 600];
+        let mut pixels = vec![0; 1920 * 1080];
         assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
         assert!(draw_start_menu(&mut pixels, 1920, 1080, 1920));
         assert!(pixels.contains(&0x00F2F5F9));
@@ -641,7 +641,7 @@ mod tests {
 
     #[test]
     fn draws_file_explorer_and_terminal_windows() {
-        let mut pixels = vec![0; 800 * 600];
+        let mut pixels = vec![0; 1920 * 1080];
         assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
         assert!(draw_file_explorer_window(&mut pixels, 1920, 1080, 1920, 0));
         assert!(draw_file_explorer_window(&mut pixels, 1920, 1080, 1920, 3));
@@ -651,7 +651,7 @@ mod tests {
 
     #[test]
     fn draws_app_window_overlay() {
-        let mut pixels = vec![0; 800 * 600];
+        let mut pixels = vec![0; 1920 * 1080];
         assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
         assert!(draw_app_window(&mut pixels, 1920, 1080, 1920, 2));
         assert!(!draw_app_window(&mut pixels, 1920, 1080, 1920, 0));
