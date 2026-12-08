@@ -323,6 +323,7 @@ fn execute_desktop_command(input: &str, output: &mut [u8; 96]) {
 }
 
 #[cfg(feature = "desktop")]
+#[cfg(feature = "desktop")]
 fn mouse_wait_write() {
     for _ in 0..100_000 {
         if unsafe { inb(0x64) } & 0x02 == 0 { return; }
