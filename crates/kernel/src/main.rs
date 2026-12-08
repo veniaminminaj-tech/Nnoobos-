@@ -224,7 +224,7 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
     let Some(pixel_count) = stride.checked_mul(height) else {
         return false;
     };
-    if width < 480 || height < 320 || stride < width || pixel_count == 0 {
+    if width < 1920 || height < 1080 || stride < width || pixel_count == 0 {
         return false;
     }
 
