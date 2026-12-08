@@ -341,6 +341,12 @@ fn run_desktop_loop() -> ! {
 
             if active_app == 2 {
                 match scancode {
+                    0x01 => {
+                        active_app = 0;
+                        terminal_input.fill(0);
+                        terminal_input_len = 0;
+                        serial_write("Desktop input: closed CLI\\n");
+                    }
                     0x1C => {
                         if let Ok(command) = core::str::from_utf8(&terminal_input[..terminal_input_len]) {
                             execute_desktop_command(command, &mut terminal_output);
