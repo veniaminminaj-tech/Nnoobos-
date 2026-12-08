@@ -4,11 +4,25 @@ live-config
 systemd-sysv
 linux-image-generic
 
-# Lightweight desktop inspired by Lubuntu
+# Graphical desktop: LXQt session, panels, settings and window manager
 lxqt
+lxqt-panel
+lxqt-session
+lxqt-config
+lxqt-runner
+lxqt-themes
 sddm
 pcmanfm-qt
 qterminal
+featherpad
+qps
+lximage-qt
+ark
+pavucontrol
+breeze-icon-theme
+papirus-icon-theme
+fonts-noto
+fonts-ubuntu
 network-manager
 network-manager-gnome
 udisks2
@@ -17,28 +31,56 @@ dbus-x11
 xserver-xorg
 xinit
 
-# Basic tools
+# GRUB tools and graphical boot configuration for installed systems
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+os-prober
+
+# CLI and system utilities
 bash
 bash-completion
+zsh
+fish
 sudo
 nano
 vim-tiny
 less
 man-db
+tree
+ripgrep
+fd-find
+jq
+zip
+unzip
+p7zip-full
+rsync
 ca-certificates
 curl
 wget
 git
 file
 htop
+btop
 pciutils
 usbutils
+lshw
 iproute2
 iputils-ping
+dnsutils
+openssh-client
 
-# Build tools and Rust
+# Build tools and programming languages
 build-essential
+cmake
+ninja-build
 pkg-config
+python3
+python3-venv
+python3-pip
+nodejs
+npm
 rustc
 cargo
 rustfmt
