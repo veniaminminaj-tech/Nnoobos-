@@ -354,6 +354,81 @@ pub fn draw_app_window(pixels: &mut [u32], width: usize, height: usize, stride: 
     true
 }
 
+
+/// Draw KolibriX Browser with built-in offline pages.
+/// Page IDs: 0 home, 1 about, 2 help, 3 network status.
+pub fn draw_browser_window(
+    pixels: &mut [u32], width: usize, height: usize, stride: usize, page: u8,
+) -> bool {
+    if !valid_buffer(pixels.len(), width, height, stride) {
+        return false;
+    }
+    let mut canvas = Canvas { pixels, width, height, stride };
+    let panel_width = 760.min(width.saturating_sub(40));
+    let panel_height = 470.min(height.saturating_sub(90));
+    let x = (width - panel_width) / 2;
+    let y = (height - panel_height) / 2;
+    canvas.round_rect(x + 5, y + 7, panel_width, panel_height, 12, 0x00405068);
+    canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00F8FAFD);
+    canvas.round_rect(x, y, panel_width, 42, 12, 0x00E4EAF2);
+    canvas.rect(x, y + 24, panel_width, 18, 0x00E4EAF2);
+    canvas.circle(x + 20, y + 20, 5, 0x00F26A63);
+    canvas.circle(x + 38, y + 20, 5, 0x00F5C451);
+    canvas.circle(x + 56, y + 20, 5, 0x0057C66B);
+    canvas.text(x + 78, y + 18, "KOLIBRIX BROWSER", 1, TEXT);
+
+    // Browser navigation and address bar.
+    canvas.round_rect(x + 16, y + 54, 34, 30, 7, WHITE);
+    canvas.text(x + 28, y + 66, "<", 1, MUTED);
+    canvas.round_rect(x + 56, y + 54, 34, 30, 7, WHITE);
+    canvas.text(x + 68, y + 66, ">", 1, MUTED);
+    canvas.round_rect(x + 98, y + 54, panel_width.saturating_sub(116), 30, 8, WHITE);
+    let address = match page.min(3) {
+        0 => "KOLIBRI://HOME",
+        1 => "KOLIBRI://ABOUT",
+        2 => "KOLIBRI://HELP",
+        _ => "KOLIBRI://NETWORK",
+    };
+    canvas.text(x + 112, y + 66, address, 1, BLUE_DARK);
+
+    canvas.rect(x + 1, y + 96, panel_width.saturating_sub(2), 1, 0x00D8DEE7);
+    let content_x = x + 28;
+    let content_y = y + 122;
+    match page.min(3) {
+        0 => {
+            canvas.text(content_x, content_y, "WELCOME TO KOLIBRIX BROWSER", 2, TEXT);
+            canvas.text(content_x, content_y + 38, "YOUR NATIVE START PAGE", 1, MUTED);
+            canvas.round_rect(content_x, content_y + 76, panel_width.saturating_sub(56), 64, 10, WHITE);
+            canvas.text(content_x + 18, content_y + 94, "QUICK LINKS", 1, BLUE_DARK);
+            canvas.text(content_x + 18, content_y + 116, "1 HOME   2 ABOUT   3 HELP   4 NETWORK", 1, TEXT);
+            canvas.text(content_x, content_y + 174, "OFFLINE PAGES ARE READY TO USE.", 1, GREEN);
+        }
+        1 => {
+            canvas.text(content_x, content_y, "ABOUT KOLIBRIX", 2, TEXT);
+            canvas.text(content_x, content_y + 42, "A NATIVE RUST X86_64 OPERATING SYSTEM.", 1, MUTED);
+            canvas.text(content_x, content_y + 78, "THIS PAGE IS STORED LOCALLY.", 1, TEXT);
+            canvas.text(content_x, content_y + 112, "INTERNET SUPPORT IS NOT ENABLED YET.", 1, ORANGE);
+        }
+        2 => {
+            canvas.text(content_x, content_y, "BROWSER HELP", 2, TEXT);
+            canvas.text(content_x, content_y + 42, "PRESS 1 FOR HOME.", 1, TEXT);
+            canvas.text(content_x, content_y + 68, "PRESS 2 FOR ABOUT.", 1, TEXT);
+            canvas.text(content_x, content_y + 94, "PRESS 3 FOR HELP.", 1, TEXT);
+            canvas.text(content_x, content_y + 120, "PRESS 4 FOR NETWORK STATUS.", 1, TEXT);
+            canvas.text(content_x, content_y + 166, "PRESS ESC TO CLOSE THE BROWSER.", 1, BLUE_DARK);
+        }
+        _ => {
+            canvas.text(content_x, content_y, "NETWORK STATUS", 2, TEXT);
+            canvas.text(content_x, content_y + 44, "STATUS: NOT CONNECTED", 1, ORANGE);
+            canvas.text(content_x, content_y + 78, "ETHERNET AND WIFI DRIVERS ARE", 1, MUTED);
+            canvas.text(content_x, content_y + 98, "NOT IMPLEMENTED IN THIS BUILD.", 1, MUTED);
+            canvas.text(content_x, content_y + 142, "HTTP, DNS AND HTTPS ARE NOT AVAILABLE.", 1, TEXT);
+        }
+    }
+    canvas.text(content_x, y + panel_height.saturating_sub(28), "KOLIBRIX BROWSER  |  OFFLINE MODE", 1, MUTED);
+    true
+}
+
 fn glyph(character: u8) -> [u8; 7] {
     match character {
         b'A' => [14, 17, 17, 31, 17, 17, 17],
