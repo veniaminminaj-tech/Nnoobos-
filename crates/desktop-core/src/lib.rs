@@ -360,6 +360,14 @@ mod tests {
     }
 
     #[test]
+    fn draws_compact_layout_on_small_framebuffer() {
+        let mut pixels = vec![0; 480 * 320];
+        assert!(draw_desktop(&mut pixels, 480, 320, 480));
+        assert!(pixels.contains(&BACKGROUND));
+        assert!(pixels.contains(&PANEL));
+    }
+
+    #[test]
     fn rejects_small_or_invalid_framebuffers() {
         let mut pixels = vec![0; 100];
         assert!(!draw_desktop(&mut pixels, 320, 200, 320));
