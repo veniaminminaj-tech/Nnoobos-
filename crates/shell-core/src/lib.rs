@@ -172,4 +172,24 @@ mod tests {
     fn reports_empty_input() {
         assert_eq!(parse("   "), Err(ParseError::Empty));
     }
+
+    #[test]
+    fn reports_too_many_tokens() {
+        assert_eq!(
+            parse("a b c d e f g h i j"),
+            Err(ParseError::TooManyTokens)
+        );
+    }
+
+    #[test]
+    fn reports_token_that_exceeds_fixed_capacity() {
+        let long_token = "x".repeat(TOKEN_CAPACITY + 1);
+        assert_eq!(parse(&long_token), Err(ParseError::TokenTooLong));
+    }
+
+    #[test]
+    fn supports_escaped_quote_inside_double_quotes() {
+        let line = parse("echo \\"say \\\\"hello\\\\"\\"").unwrap();
+        assert_eq!(line.argument(0), Some("say \\"hello\\""));
+    }
 }
