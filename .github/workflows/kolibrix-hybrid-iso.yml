@@ -32,7 +32,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             live-build debootstrap squashfs-tools xorriso \
-            grub-pc-bin grub-efi-amd64-bin mtools syslinux-utils \
+            grub-pc-bin grub-efi-amd64-bin mtools ovmf \
             qemu-system-x86 qemu-utils
 
       - name: Configure KolibriX live system
@@ -41,7 +41,7 @@ jobs:
           sudo lb config \
             --distribution noble \
             --archive-areas "main universe restricted multiverse" \
-            --binary-images iso-hybrid \
+            --binary-images iso \
             --bootloader grub2 \
             --bootappend-live "boot=live components username=kolibrix hostname=kolibrix console=ttyS0,115200n8" \
             --debian-installer false \
@@ -51,29 +51,37 @@ jobs:
             --mirror-chroot "http://archive.ubuntu.com/ubuntu/" \
             --mirror-binary "http://archive.ubuntu.com/ubuntu/"
 
-      - name: Build ISO
+      - name: Build and hybridize GRUB ISO
         working-directory: hybrid-live
         run: |
+          set -euo pipefail
           sudo lb build
-          sudo chown -R "$USER":"$USER" .
+          test -s binary.iso
+          test -s /usr/lib/grub/i386-pc/boot_hybrid.img
+          sudo mkdir -p ../artifacts
+          sudo xorriso \
+            -indev binary.iso \
+            -outdev ../artifacts/KolibriX-Hybrid-test-amd64.iso \
+            -boot_image any replay \
+            -boot_image any grub2_mbr=/usr/lib/grub/i386-pc/boot_hybrid.img \
+            -boot_image any partition_table=on \
+            -commit -end
+          sudo chown -R "$USER":"$USER" ../artifacts
 
       - name: Validate ISO artifact
         working-directory: hybrid-live
         run: |
           set -euo pipefail
-          ISO="$(find . -maxdepth 1 -type f -name '*.iso' -print -quit)"
-          test -n "$ISO"
+          ISO="../artifacts/KolibriX-Hybrid-test-amd64.iso"
           test -s "$ISO"
           SIZE="$(stat -c '%s' "$ISO")"
-          echo "ISO=$ISO" >> "$GITHUB_ENV"
           echo "ISO size: $SIZE bytes"
           if [ "$SIZE" -gt 5368709120 ]; then
             echo "ISO exceeds the 5 GiB project limit."
             exit 1
           fi
-          xorriso -indev "$ISO" -report_el_torito plain
-          mkdir -p ../artifacts
-          cp "$ISO" ../artifacts/KolibriX-Hybrid-test-amd64.iso
+          xorriso -indev "$ISO" -report_el_torito plain -report_system_area plain
+          echo "ISO=$ISO" >> "$GITHUB_ENV"
 
       - name: QEMU BIOS boot smoke test
         run: |
@@ -82,18 +90,44 @@ jobs:
             -machine q35 -m 2048 -smp 2 \
             -cdrom artifacts/KolibriX-Hybrid-test-amd64.iso \
             -boot d -display none -monitor none \
-            -serial file:/tmp/kolibrix-qemu-serial.log \
+            -serial file:/tmp/kolibrix-bios.log \
             -no-reboot
           RESULT=$?
           set -e
           if [ "$RESULT" -ne 124 ] && [ "$RESULT" -ne 0 ]; then
-            echo "QEMU exited unexpectedly: $RESULT"
-            cat /tmp/kolibrix-qemu-serial.log || true
+            echo "BIOS QEMU exited unexpectedly: $RESULT"
+            cat /tmp/kolibrix-bios.log || true
             exit 1
           fi
-          if ! grep -Eiq "Linux version|Linux .*Ubuntu" /tmp/kolibrix-qemu-serial.log; then
-            echo "Kernel boot was not confirmed in the serial log."
-            cat /tmp/kolibrix-qemu-serial.log || true
+          if ! grep -Eiq "Linux version|Linux .*Ubuntu" /tmp/kolibrix-bios.log; then
+            echo "BIOS kernel boot was not confirmed."
+            cat /tmp/kolibrix-bios.log || true
+            exit 1
+          fi
+
+      - name: QEMU UEFI boot smoke test
+        run: |
+          set -euo pipefail
+          OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' | sort | head -n1)"
+          test -n "$OVMF_CODE"
+          set +e
+          timeout 75s qemu-system-x86_64 \
+            -machine q35 -m 2048 -smp 2 \
+            -bios "$OVMF_CODE" \
+            -cdrom artifacts/KolibriX-Hybrid-test-amd64.iso \
+            -boot d -display none -monitor none \
+            -serial file:/tmp/kolibrix-uefi.log \
+            -no-reboot
+          RESULT=$?
+          set -e
+          if [ "$RESULT" -ne 124 ] && [ "$RESULT" -ne 0 ]; then
+            echo "UEFI QEMU exited unexpectedly: $RESULT"
+            cat /tmp/kolibrix-uefi.log || true
+            exit 1
+          fi
+          if ! grep -Eiq "Linux version|Linux .*Ubuntu" /tmp/kolibrix-uefi.log; then
+            echo "UEFI kernel boot was not confirmed."
+            cat /tmp/kolibrix-uefi.log || true
             exit 1
           fi
 
