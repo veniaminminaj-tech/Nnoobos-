@@ -53,6 +53,21 @@ conventions. Native commands will be implemented as small built-ins or native
 programs. Linux compatibility is optional future work and must not be a
 dependency of the CLI edition.
 
+## Current Desktop milestone
+
+The workspace now includes `kolibrix-desktop-core`, a no_std, allocation-free
+framebuffer renderer. The kernel's optional `desktop` feature invokes it and
+draws a first static shell: top system bar, desktop shortcuts, welcome window,
+navigation rail, feature tiles and bottom taskbar. The Rust workspace tests
+cover valid framebuffer dimensions, stride handling and invalid buffers.
+
+The CI workflow builds a separate Desktop kernel and ISO, boots it in QEMU,
+and requires both `KOLIBRIX_DESKTOP_READY` and `KOLIBRIX_BOOT_OK` markers.
+This is a graphical bring-up image, not yet a complete installable operating
+system. Mouse/keyboard input, window movement, real terminal/files apps,
+storage/VFS, persistent settings and the disk installer remain unimplemented.
+The Desktop ISO is a bootable development preview, not yet an installer.
+
 ## Native architecture
 
 1. BIOS/UEFI boot through Limine.
@@ -61,8 +76,9 @@ dependency of the CLI edition.
 4. Native framebuffer, keyboard, pointer and storage drivers.
 5. Virtual filesystem and a small native userspace ABI.
 6. Native command interpreter and built-in commands.
-7. Native graphical compositor/window manager for Desktop.
-8. Desktop installer and disk/partition management, added only after stable
+7. Native framebuffer desktop renderer (first static shell now implemented).
+8. Keyboard/mouse input, compositor/window manager and native applications.
+9. Desktop installer and disk/partition management, added only after stable
    storage drivers and filesystem support.
 9. Optional Linux compatibility layer only after the native system is stable.
 
