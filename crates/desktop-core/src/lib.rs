@@ -122,7 +122,7 @@ impl Canvas<'_> {
 /// Draw the macOS-inspired KolibriX Desktop shell into an RGBX framebuffer.
 /// The stride is measured in pixels. Returns false for invalid dimensions.
 pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usize) -> bool {
-    if width < 480 || height < 320 || stride < width {
+    if width < 1920 || height < 1080 || stride < width {
         return false;
     }
     let Some(required) = stride.checked_mul(height) else {
@@ -297,7 +297,7 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>) {
 }
 
 fn valid_buffer(pixels_len: usize, width: usize, height: usize, stride: usize) -> bool {
-    if width < 480 || height < 320 || stride < width {
+    if width < 1920 || height < 1080 || stride < width {
         return false;
     }
     stride.checked_mul(height).is_some_and(|required| pixels_len >= required)
@@ -592,43 +592,41 @@ mod tests {
 
     #[test]
     fn draws_a_desktop_into_valid_framebuffer() {
-        let mut pixels = vec![0; 800 * 600];
-        assert!(draw_desktop(&mut pixels, 800, 600, 800));
-        assert_eq!(pixels[50 * 800 + 10], 0x003B6D9A);
+        let mut pixels = vec![0; 1920 * 1080];
+        assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
+        assert_eq!(pixels[50 * 1920 + 10], 0x003B6D9A);
         assert!(pixels.contains(&BLUE));
         assert!(pixels.contains(&0x00F4F6FA));
         assert!(pixels.contains(&0x00E8EDF4));
     }
 
     #[test]
-    fn draws_compact_layout_on_small_framebuffer() {
-        let mut pixels = vec![0; 480 * 320];
-        assert!(draw_desktop(&mut pixels, 480, 320, 480));
-        assert!(pixels.contains(&0x003B6D9A));
-        assert!(pixels.contains(&0x00F4F6FA));
+    fn rejects_sub_full_hd_framebuffer() {
+        let mut pixels = vec![0; 1919 * 1080];
+        assert!(!draw_desktop(&mut pixels, 1919, 1080, 1919));
     }
 
     #[test]
     fn rejects_small_or_invalid_framebuffers() {
         let mut pixels = vec![0; 100];
         assert!(!draw_desktop(&mut pixels, 320, 200, 320));
-        assert!(!draw_desktop(&mut pixels, 800, 600, 800));
+        assert!(!draw_desktop(&mut pixels, 1920, 1080, 1920));
         assert!(!draw_desktop(&mut pixels, 800, 600, 799));
     }
 
     #[test]
     fn respects_framebuffer_stride() {
-        let mut pixels = vec![0; 804 * 600];
-        assert!(draw_desktop(&mut pixels, 800, 600, 804));
-        assert_eq!(pixels[800], 0);
+        let mut pixels = vec![0; 1924 * 1080];
+        assert!(draw_desktop(&mut pixels, 1920, 1080, 1924));
+        assert_eq!(pixels[1920], 0);
     }
 
     #[test]
     fn taskbar_hover_magnifies_icons_without_invalidating_framebuffer() {
         let mut pixels = vec![0; 800 * 600];
-        assert!(draw_desktop(&mut pixels, 800, 600, 800));
+        assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
         let before = pixels.clone();
-        assert!(draw_taskbar_with_hover(&mut pixels, 800, 600, 800, 400));
+        assert!(draw_taskbar_with_hover(&mut pixels, 1920, 1080, 1920, 960));
         assert_ne!(pixels, before);
         assert!(!draw_taskbar_with_hover(&mut pixels, 320, 200, 320, 100));
     }
@@ -636,26 +634,26 @@ mod tests {
     #[test]
     fn draws_launcher_menu_overlay() {
         let mut pixels = vec![0; 800 * 600];
-        assert!(draw_desktop(&mut pixels, 800, 600, 800));
-        assert!(draw_start_menu(&mut pixels, 800, 600, 800));
+        assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
+        assert!(draw_start_menu(&mut pixels, 1920, 1080, 1920));
         assert!(pixels.contains(&0x00F2F5F9));
     }
 
     #[test]
     fn draws_file_explorer_and_terminal_windows() {
         let mut pixels = vec![0; 800 * 600];
-        assert!(draw_desktop(&mut pixels, 800, 600, 800));
-        assert!(draw_file_explorer_window(&mut pixels, 800, 600, 800, 0));
-        assert!(draw_file_explorer_window(&mut pixels, 800, 600, 800, 3));
-        assert!(draw_terminal_window(&mut pixels, 800, 600, 800, "echo hello", "HELLO"));
+        assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
+        assert!(draw_file_explorer_window(&mut pixels, 1920, 1080, 1920, 0));
+        assert!(draw_file_explorer_window(&mut pixels, 1920, 1080, 1920, 3));
+        assert!(draw_terminal_window(&mut pixels, 1920, 1080, 1920, "echo hello", "HELLO"));
         assert!(!draw_file_explorer_window(&mut pixels, 320, 200, 320, 0));
     }
 
     #[test]
     fn draws_app_window_overlay() {
         let mut pixels = vec![0; 800 * 600];
-        assert!(draw_desktop(&mut pixels, 800, 600, 800));
-        assert!(draw_app_window(&mut pixels, 800, 600, 800, 2));
-        assert!(!draw_app_window(&mut pixels, 800, 600, 800, 0));
+        assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
+        assert!(draw_app_window(&mut pixels, 1920, 1080, 1920, 2));
+        assert!(!draw_app_window(&mut pixels, 1920, 1080, 1920, 0));
     }
 }
