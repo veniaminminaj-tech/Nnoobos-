@@ -225,22 +225,74 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
         canvas.text(content_x, content_y + 46, "SETTINGS  ABOUT", 1, MUTED);
     }
 
-    // Floating translucent-style Dock.
-    let dock_width = 300.min(width.saturating_sub(32));
-    let dock_height = 54;
-    let dock_x = (width - dock_width) / 2;
-    let dock_y = height.saturating_sub(68);
-    canvas.round_rect(dock_x + 3, dock_y + 4, dock_width, dock_height, 14, 0x003A4A61);
-    canvas.round_rect(dock_x, dock_y, dock_width, dock_height, 14, 0x00E8EDF4);
-    let dock_colors = [BLUE, GREEN, ORANGE, 0x008B78D1, 0x00D66C91];
-    for (index, color) in dock_colors.iter().enumerate() {
-        let x = dock_x + 12 + index * 56;
-        canvas.round_rect(x, dock_y + 8, 38, 38, 9, *color);
-        canvas.circle(x + 19, dock_y + 19, 7, WHITE);
-        canvas.rect(x + 10, dock_y + 29, 18, 3, WHITE);
-    }
+    // Windows-style full-width taskbar with macOS-like icon magnification.
+    draw_taskbar(&mut canvas, None);
 
     true
+}
+
+/// Redraw the bottom taskbar with macOS-style magnification around the pointer.
+/// Call this after draw_desktop whenever the mouse moves over the taskbar.
+pub fn draw_taskbar_with_hover(pixels: &mut [u32], width: usize, height: usize, stride: usize, pointer_x: usize) -> bool {
+    if !valid_buffer(pixels.len(), width, height, stride) {
+        return false;
+    }
+    let mut canvas = Canvas { pixels, width, height, stride };
+    draw_taskbar(&mut canvas, Some(pointer_x));
+    true
+}
+
+fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>) {
+    let width = canvas.width;
+    let height = canvas.height;
+    let bar_height = 62.min(height);
+    let bar_y = height - bar_height;
+
+    // A Windows-like edge-to-edge taskbar with a subtle glass-style surface.
+    canvas.rect(0, bar_y, width, bar_height, 0x00E9EEF5);
+    canvas.rect(0, bar_y, width, 1, 0x00FFFFFF);
+    canvas.rect(0, bar_y + 1, width, 1, 0x00D4DDE8);
+
+    // Start button on the left.
+    let start_x = 22;
+    let start_y = bar_y + 21;
+    let blue = 0x003B82D6;
+    canvas.rect(start_x, start_y, 8, 8, blue);
+    canvas.rect(start_x + 10, start_y, 8, 8, blue);
+    canvas.rect(start_x, start_y + 10, 8, 8, blue);
+    canvas.rect(start_x + 10, start_y + 10, 8, 8, blue);
+
+    // Centered pinned apps. Nearby icons grow smoothly toward the pointer.
+    let colors = [BLUE, GREEN, ORANGE, 0x008B78D1, 0x00D66C91];
+    let marks = [0_u8, 1, 2, 0, 1];
+    let spacing = 58_usize;
+    let group_width = spacing * (colors.len() - 1);
+    let first_center = width.saturating_sub(group_width) / 2;
+    for index in 0..colors.len() {
+        let center_x = first_center + index * spacing;
+        let distance = hover_x.map_or(usize::MAX, |pointer| pointer.abs_diff(center_x));
+        let growth = if distance < 66 {
+            16 * (66 - distance) / 66
+        } else {
+            0
+        };
+        let size = 32 + growth;
+        let x = center_x.saturating_sub(size / 2);
+        let y = bar_y + (bar_height.saturating_sub(size)) / 2;
+        canvas.round_rect(x + 1, y + 2, size, size, 8, 0x003B4B60);
+        canvas.round_rect(x, y, size, size, 8, colors[index]);
+        let inset = size / 4;
+        canvas.round_rect(x + inset, y + inset, size - inset * 2, size - inset * 2, 4, WHITE);
+        canvas.rect(x + size / 3, y + size / 2, size / 3, 2, colors[index]);
+        // Small running-app indicator.
+        canvas.round_rect(center_x.saturating_sub(3), bar_y + bar_height - 7, 6, 2, 1, BLUE_DARK);
+        let _ = marks[index];
+    }
+
+    // Compact system-tray mark on the right.
+    canvas.circle(width.saturating_sub(54), bar_y + 30, 4, MUTED);
+    canvas.circle(width.saturating_sub(40), bar_y + 30, 4, MUTED);
+    canvas.text(width.saturating_sub(27), bar_y + 27, "KX", 1, TEXT);
 }
 
 fn valid_buffer(pixels_len: usize, width: usize, height: usize, stride: usize) -> bool {
@@ -386,6 +438,16 @@ mod tests {
         let mut pixels = vec![0; 804 * 600];
         assert!(draw_desktop(&mut pixels, 800, 600, 804));
         assert_eq!(pixels[800], 0);
+    }
+
+    #[test]
+    fn taskbar_hover_magnifies_icons_without_invalidating_framebuffer() {
+        let mut pixels = vec![0; 800 * 600];
+        assert!(draw_desktop(&mut pixels, 800, 600, 800));
+        let before = pixels.clone();
+        assert!(draw_taskbar_with_hover(&mut pixels, 800, 600, 800, 400));
+        assert_ne!(pixels, before);
+        assert!(!draw_taskbar_with_hover(&mut pixels, 320, 200, 320, 100));
     }
 
     #[test]
