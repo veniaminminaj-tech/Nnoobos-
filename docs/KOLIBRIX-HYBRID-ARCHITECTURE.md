@@ -1,62 +1,35 @@
-# KolibriX Hybrid PC — Architecture
+# KolibriX Hybrid PC — Legacy Experiment
 
-## Product definition
+> This document describes the retained Linux-based experiment only. It is not
+> the architecture of KolibriX Nano or KolibriX Native Desktop.
 
-KolibriX Hybrid PC is a Linux distribution with a KolibriX identity and desktop experience. It is not a direct merger of the KolibriOS kernel with the Linux kernel: those are separate operating-system kernels with different executable and driver models.
+The hybrid branch is kept for reference and compatibility experiments. The
+native KolibriX product is developed on kolibrix-rust.
 
-## Layer model
+## Scope of the legacy experiment
 
-| Layer | Initial implementation | Purpose |
-|---|---|---|
-| Firmware boot | BIOS/UEFI via GRUB 2 | Start the PC system |
-| Kernel | Ubuntu-supported Linux kernel | Drivers, processes, memory, networking |
-| Base userspace | Lubuntu/Ubuntu packages | GNU/Linux tools and libraries |
-| Terminal | Bash | Real Linux commands and shell scripts |
-| Package management | APT/dpkg | Install and update system packages |
-| Rust development | rustc + Cargo + rustfmt + Clippy | Native Rust development |
-| Desktop | KolibriX shell, panels, launcher, settings | Product identity and user experience |
-| Legacy compatibility | Existing KolibriOS image/source, separately booted | Preserve earlier KolibriX work where feasible |
+This branch uses an Ubuntu/Lubuntu-based Linux kernel and userspace. It may be
+useful as a temporary development environment, but its desktop and root
+filesystem are not copied into the native editions.
 
-## Why this design
+The only Lubuntu feature selected as a design reference for native KolibriX
+is the command-line experience: familiar shell workflow, conventions and
+command names. Native KolibriX will implement its own command interpreter
+and native commands in Rust.
 
-KolibriOS cannot load the Linux kernel or run Linux binaries natively. A genuine Bash/APT environment requires Linux kernel services and a compatible userspace. Therefore the practical hybrid design is a Linux PC distribution with KolibriX desktop software, while preserving the existing KolibriOS project as a separate legacy environment.
+## Why Linux commands need compatibility
 
-A later release may offer a GRUB menu entry for a KolibriOS image, provided its licensing, image format, and boot requirements are respected. This is a separate boot choice, not simultaneous execution of both kernels.
+Lubuntu command-line programs are Linux executables. They depend on Linux
+system calls, process semantics, libraries and filesystem conventions. They
+cannot simply be copied into a native Rust kernel and expected to run.
 
-## Milestones
+A future Linux compatibility layer may support selected Linux programs, but
+it is optional and is not part of the Nano size budget.
 
-### H0 — Repository foundation
-- Separate branch from `kolibrix-dev`.
-- Architecture and safety rules documented.
-- No changes to the existing KolibriOS prototype.
+## Preservation
 
-### H1 — Linux build foundation
-- Build a minimal Ubuntu/Lubuntu-based x86_64 root filesystem.
-- Include GRUB configuration for BIOS and UEFI.
-- Produce a test image and boot it in QEMU.
-- Verify Bash, networking tools, and APT.
-
-### H2 — Rust development environment
-- Install a supported stable Rust toolchain.
-- Verify `rustc --version`, `cargo --version`, formatting, and linting.
-- Add a small hello-world build test.
-
-### H3 — KolibriX desktop
-- Desktop shell and panel.
-- Application launcher and settings.
-- File manager and terminal integration.
-- Consistent KolibriX visual identity.
-
-### H4 — Installer and release
-- Live environment and installer.
-- Explicit target-disk confirmation.
-- Checksums and release notes.
-- QEMU testing before publishing.
-
-## Safety and reliability
-
-- Build/test scripts must not format, partition, or overwrite host disks.
-- Destructive installation is out of scope for automated CI.
-- Pin or record base image and package versions for reproducibility.
-- Preserve upstream copyright and license notices.
-- A successful package build is not proof of a successful boot; QEMU boot tests are required.
+- Keep this branch separate from kolibrix-rust.
+- Do not merge Ubuntu packages into the native image.
+- Do not delete this experiment; retain it for reference.
+- Native architecture and size budgets are documented in
+  KOLIBRIX-NATIVE-ARCHITECTURE.md.
