@@ -84,7 +84,7 @@ npm
 rustc
 cargo
 rustfmt
-clippy
+rust-clippy
 
 # Virtual machine support
 qemu-guest-agent
