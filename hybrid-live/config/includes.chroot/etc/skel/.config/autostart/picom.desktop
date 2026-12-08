@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=KolibriX Desktop Effects
+Comment=Lightweight window compositing
+Exec=picom --config %h/.config/picom/picom.conf
+OnlyShowIn=LXQt;
+X-LXQt-Need-Tray=false
