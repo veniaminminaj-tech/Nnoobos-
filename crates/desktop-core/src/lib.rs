@@ -408,7 +408,7 @@ pub fn draw_file_explorer_window(
         canvas.text(content_x, y + 246, "FILE LIST WILL APPEAR", 1, MUTED);
         canvas.text(content_x, y + 266, "WHEN STORAGE IS READY.", 1, MUTED);
     }
-    canvas.text(x + 24, y + panel_height - 28, "1-5 OPEN FOLDER   BACKSPACE GO TO ROOT   ESC CLOSE", 1, MUTED);
+    canvas.text(x + 24, y + panel_height - 28, "CLICK A FOLDER TO OPEN", 1, MUTED);
     true
 }
 
@@ -440,7 +440,7 @@ pub fn draw_terminal_window(
     canvas.rect(x + 20, y + panel_height - 70, panel_width - 40, 1, 0x00445467);
     canvas.text(x + 24, y + panel_height - 48, "KX> ", 1, 0x0057C99A);
     canvas.text(x + 54, y + panel_height - 48, input, 1, WHITE);
-    canvas.text(x + 24, y + panel_height - 24, "TYPE COMMAND AND PRESS ENTER   ESC CLOSES", 1, 0x008A9AAD);
+    canvas.text(x + 24, y + panel_height - 24, "TYPE A COMMAND AND PRESS ENTER", 1, 0x008A9AAD);
     true
 }
 
