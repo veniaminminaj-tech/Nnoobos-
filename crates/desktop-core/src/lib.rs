@@ -67,15 +67,24 @@ impl Canvas<'_> {
 
 
     fn circle(&mut self, center_x: usize, center_y: usize, radius: usize, color: u32) {
+        // Scanline spans avoid a per-pixel circle test and reduce boot-time drawing work.
         let r = radius as isize;
+        let cx = center_x as isize;
+        let cy = center_y as isize;
         for oy in -r..=r {
-            for ox in -r..=r {
-                if ox * ox + oy * oy <= r * r {
-                    let px = center_x as isize + ox;
-                    let py = center_y as isize + oy;
-                    if px >= 0 && py >= 0 {
-                        self.rect(px as usize, py as usize, 1, 1, color);
-                    }
+            let remaining = r * r - oy * oy;
+            let mut half_width = 0_isize;
+            while (half_width + 1) * (half_width + 1) <= remaining {
+                half_width += 1;
+            }
+            let y = cy + oy;
+            let left = cx - half_width;
+            if y >= 0 && left >= 0 {
+                self.rect(left as usize, y as usize, (half_width * 2 + 1) as usize, 1, color);
+            } else if y >= 0 {
+                let right = cx + half_width;
+                if right >= 0 {
+                    self.rect(0, y as usize, (right + 1) as usize, 1, color);
                 }
             }
         }
@@ -114,10 +123,6 @@ impl Canvas<'_> {
     }
 }
 
-/// Draw the first KolibriX Desktop shell into an RGBX framebuffer.
-///
-/// The stride is measured in pixels, not bytes. The supplied slice must cover
-/// stride multiplied by height pixels. Returns false for invalid dimensions.
 /// Draw the macOS-inspired KolibriX Desktop shell into an RGBX framebuffer.
 /// The stride is measured in pixels. Returns false for invalid dimensions.
 pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usize) -> bool {
@@ -354,17 +359,18 @@ mod tests {
     fn draws_a_desktop_into_valid_framebuffer() {
         let mut pixels = vec![0; 800 * 600];
         assert!(draw_desktop(&mut pixels, 800, 600, 800));
-        assert_eq!(pixels[50 * 800 + 10], BACKGROUND);
+        assert_eq!(pixels[50 * 800 + 10], 0x003B6D9A);
         assert!(pixels.contains(&BLUE));
-        assert!(pixels.contains(&PANEL));
+        assert!(pixels.contains(&0x00F4F6FA));
+        assert!(pixels.contains(&0x00E8EDF4));
     }
 
     #[test]
     fn draws_compact_layout_on_small_framebuffer() {
         let mut pixels = vec![0; 480 * 320];
         assert!(draw_desktop(&mut pixels, 480, 320, 480));
-        assert!(pixels.contains(&BACKGROUND));
-        assert!(pixels.contains(&PANEL));
+        assert!(pixels.contains(&0x003B6D9A));
+        assert!(pixels.contains(&0x00F4F6FA));
     }
 
     #[test]
@@ -387,7 +393,7 @@ mod tests {
         let mut pixels = vec![0; 800 * 600];
         assert!(draw_desktop(&mut pixels, 800, 600, 800));
         assert!(draw_start_menu(&mut pixels, 800, 600, 800));
-        assert!(pixels.contains(&PANEL));
+        assert!(pixels.contains(&0x00F2F5F9));
     }
 
     #[test]
