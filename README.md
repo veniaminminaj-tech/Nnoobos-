@@ -45,15 +45,15 @@ not required by the CLI edition.
 
 - A no_std x86_64 kernel using the Limine boot protocol.
 - COM1 serial diagnostics and a Limine memory-map request.
-- A basic 32-bit RGB framebuffer boot splash.
 - A higher-half kernel linker script.
 - An allocation-free native shell command parser (kolibrix-shell-core).
+- A separate `desktop` kernel feature backed by `kolibrix-desktop-core`, which draws the first native framebuffer desktop shell.
 
-The kernel now has an initial interactive serial CLI using the native parser.
-It supports help, clear, echo, uname and version over COM1; it is an early
-bring-up console, not yet a normal keyboard-driven PC terminal. PS/2/USB
-keyboard input, framebuffer text rendering, VFS, filesystem commands,
-processes, the native GUI and the Desktop installer remain future milestones.
+The CLI kernel has an initial interactive serial console with help, clear,
+echo, uname and version. It is a bring-up console, not yet a normal keyboard-
+driven PC terminal. The Desktop renderer currently draws a static welcome
+window, desktop shortcuts and a taskbar; mouse/keyboard interaction, real
+applications, VFS, storage drivers and the installer are not implemented yet.
 
 ## Build locally
 
@@ -74,11 +74,10 @@ not proof of a successful boot.
 1. Stable BIOS/UEFI boot and serial/framebuffer diagnostics.
 2. Physical memory manager, interrupts and timer.
 3. Keyboard, pointer and storage drivers.
-4. Keyboard/framebuffer console, then VFS and native live command-line interface.
-5. Scheduler, processes and system calls.
-6. Native graphical desktop for the installable Desktop edition.
-7. Safe Desktop installer with disk selection and explicit confirmation.
-8. Optional isolated MENUET01/KEX and Linux compatibility layers.
+4. Interactive keyboard-driven desktop, window manager and native terminal.
+5. VFS, filesystem commands, scheduler and processes.
+6. Storage stack and safe Desktop installer with disk selection and explicit confirmation.
+7. Optional isolated MENUET01/KEX and Linux compatibility layers.
 
 ## Architecture
 
