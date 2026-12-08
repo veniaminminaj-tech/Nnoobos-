@@ -66,16 +66,16 @@ impl Canvas<'_> {
     }
 
 
-    fn circle(&mut self, x: usize, y: usize, radius: usize, color: u32) {
-        let diameter = radius.saturating_mul(2).saturating_add(1);
-        for dy in 0..diameter {
-            for dx in 0..diameter {
-                let ox = dx as isize - radius as isize;
-                let oy = dy as isize - radius as isize;
-                if ox * ox + oy * oy <= (radius * radius) as isize {
-                    let px = x.saturating_add(dx);
-                    let py = y.saturating_add(dy);
-                    self.rect(px, py, 1, 1, color);
+    fn circle(&mut self, center_x: usize, center_y: usize, radius: usize, color: u32) {
+        let r = radius as isize;
+        for oy in -r..=r {
+            for ox in -r..=r {
+                if ox * ox + oy * oy <= r * r {
+                    let px = center_x as isize + ox;
+                    let py = center_y as isize + oy;
+                    if px >= 0 && py >= 0 {
+                        self.rect(px as usize, py as usize, 1, 1, color);
+                    }
                 }
             }
         }
