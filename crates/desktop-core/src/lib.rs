@@ -164,6 +164,7 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
         ("FILES", BLUE, 0),
         ("TERMINAL", GREEN, 1),
         ("SETTINGS", ORANGE, 2),
+        ("BROWSER", 0x008B78D1, 2),
     ] {
         canvas.round_rect(icon_x, icon_y, 48, 48, 10, color);
         canvas.icon(icon_x + 5, icon_y + 5, color, mark);
@@ -316,7 +317,7 @@ pub fn draw_start_menu(pixels: &mut [u32], width: usize, height: usize, stride: 
     canvas.round_rect(x, y, menu_width, menu_height, 14, 0x00F2F5F9);
     canvas.text(x + 18, y + 22, "KOLIBRIX", 2, TEXT);
     canvas.text(x + 18, y + 48, "QUICK ACCESS", 1, MUTED);
-    for (index, label) in ["FILES", "TERMINAL", "SETTINGS", "POWER"].iter().enumerate() {
+    for (index, label) in ["FILES", "TERMINAL", "SETTINGS", "BROWSER", "POWER"].iter().enumerate() {
         let row_y = y + 68 + index * 36;
         canvas.round_rect(x + 10, row_y, menu_width - 20, 30, 7, WHITE);
         canvas.text(x + 24, row_y + 11, label, 1, TEXT);
@@ -468,6 +469,9 @@ fn glyph(character: u8) -> [u8; 7] {
         b'8' => [14, 17, 17, 14, 17, 17, 14],
         b'9' => [14, 17, 17, 15, 1, 1, 14],
         b'.' => [0, 0, 0, 0, 0, 12, 12],
+        b'/' => [1, 1, 2, 4, 8, 16, 16],
+        b'<' => [2, 4, 8, 16, 8, 4, 2],
+        b'>' => [8, 4, 2, 1, 2, 4, 8],
         b'-' => [0, 0, 0, 31, 0, 0, 0],
         b':' => [0, 12, 12, 0, 12, 12, 0],
         _ => [0; 7],
