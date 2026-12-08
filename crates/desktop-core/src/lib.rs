@@ -204,8 +204,8 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
         let tile_width = window_width.saturating_sub(rail_width + 58) / 3;
         let tile_y = content_y + 76;
         for (index, (label, color, mark)) in [
-            ("FILES", BLUE, 0),
-            ("TERMINAL", GREEN, 1),
+            ("FILE EXPLORER", BLUE, 0),
+            ("KX CLI", GREEN, 1),
             ("SETTINGS", ORANGE, 2),
         ].iter().enumerate() {
             let tile_x = content_x + index * (tile_width + 8);
@@ -214,7 +214,7 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
             canvas.round_rect(tile_x + 12, tile_y + 12, 38, 38, 8, *color);
             canvas.icon(tile_x + 12, tile_y + 12, *color, *mark);
             canvas.text(tile_x + 12, tile_y + 62, label, 1, TEXT);
-            canvas.text(tile_x + 12, tile_y + 80, "COMING SOON", 1, MUTED);
+            canvas.text(tile_x + 12, tile_y + 80, "OPEN FROM DESKTOP", 1, MUTED);
         }
     } else {
         canvas.text(content_x, content_y, "DESKTOP READY", 1, TEXT);
