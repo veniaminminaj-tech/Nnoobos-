@@ -194,24 +194,30 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
 
     let content_x = window_x + rail_width + 24;
     let content_y = window_y + 72;
-    canvas.text(content_x, content_y, "A FRESH DESKTOP", 2, TEXT);
-    canvas.text(content_x, content_y + 30, "A lightweight operating system, built in Rust.", 1, MUTED);
-    canvas.rect(content_x, content_y + 56, window_width.saturating_sub(rail_width + 48), 1, 0x00D8DEE7);
+    if window_height >= 280 && tile_width_fits(window_width, rail_width) {
+        canvas.text(content_x, content_y, "A FRESH DESKTOP", 2, TEXT);
+        canvas.text(content_x, content_y + 30, "A lightweight Rust operating system.", 1, MUTED);
+        canvas.rect(content_x, content_y + 56, window_width.saturating_sub(rail_width + 48), 1, 0x00D8DEE7);
 
-    let tile_width = window_width.saturating_sub(rail_width + 58) / 3;
-    let tile_y = content_y + 76;
-    for (index, (label, color, mark)) in [
-        ("FILES", BLUE, 0),
-        ("TERMINAL", GREEN, 1),
-        ("SETTINGS", ORANGE, 2),
-    ].iter().enumerate() {
-        let tile_x = content_x + index * (tile_width + 8);
-        canvas.round_rect(tile_x, tile_y, tile_width, 104, 9, WHITE);
-        canvas.round_rect(tile_x, tile_y, tile_width, 4, 2, *color);
-        canvas.round_rect(tile_x + 12, tile_y + 12, 38, 38, 8, *color);
-        canvas.icon(tile_x + 12, tile_y + 12, *color, *mark);
-        canvas.text(tile_x + 12, tile_y + 62, label, 1, TEXT);
-        canvas.text(tile_x + 12, tile_y + 80, "COMING SOON", 1, MUTED);
+        let tile_width = window_width.saturating_sub(rail_width + 58) / 3;
+        let tile_y = content_y + 76;
+        for (index, (label, color, mark)) in [
+            ("FILES", BLUE, 0),
+            ("TERMINAL", GREEN, 1),
+            ("SETTINGS", ORANGE, 2),
+        ].iter().enumerate() {
+            let tile_x = content_x + index * (tile_width + 8);
+            canvas.round_rect(tile_x, tile_y, tile_width, 104, 9, WHITE);
+            canvas.round_rect(tile_x, tile_y, tile_width, 4, 2, *color);
+            canvas.round_rect(tile_x + 12, tile_y + 12, 38, 38, 8, *color);
+            canvas.icon(tile_x + 12, tile_y + 12, *color, *mark);
+            canvas.text(tile_x + 12, tile_y + 62, label, 1, TEXT);
+            canvas.text(tile_x + 12, tile_y + 80, "COMING SOON", 1, MUTED);
+        }
+    } else {
+        canvas.text(content_x, content_y, "DESKTOP READY", 1, TEXT);
+        canvas.text(content_x, content_y + 26, "FILES  TERMINAL", 1, BLUE_DARK);
+        canvas.text(content_x, content_y + 46, "SETTINGS  ABOUT", 1, MUTED);
     }
 
     // Floating translucent-style Dock.
