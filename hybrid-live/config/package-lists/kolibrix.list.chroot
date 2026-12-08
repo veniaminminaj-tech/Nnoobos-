@@ -37,6 +37,7 @@ grub2-common
 grub-pc-bin
 grub-efi-amd64-bin
 os-prober
+syslinux-utils
 
 # CLI and system utilities
 bash
