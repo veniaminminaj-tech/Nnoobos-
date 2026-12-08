@@ -65,6 +65,35 @@ impl Canvas<'_> {
         }
     }
 
+
+    fn circle(&mut self, x: usize, y: usize, radius: usize, color: u32) {
+        let diameter = radius.saturating_mul(2).saturating_add(1);
+        for dy in 0..diameter {
+            for dx in 0..diameter {
+                let ox = dx as isize - radius as isize;
+                let oy = dy as isize - radius as isize;
+                if ox * ox + oy * oy <= (radius * radius) as isize {
+                    let px = x.saturating_add(dx);
+                    let py = y.saturating_add(dy);
+                    self.rect(px, py, 1, 1, color);
+                }
+            }
+        }
+    }
+
+    fn round_rect(&mut self, x: usize, y: usize, width: usize, height: usize, radius: usize, color: u32) {
+        if width == 0 || height == 0 {
+            return;
+        }
+        let r = radius.min(width / 2).min(height / 2);
+        self.rect(x + r, y, width.saturating_sub(r * 2), height, color);
+        self.rect(x, y + r, width, height.saturating_sub(r * 2), color);
+        self.circle(x + r, y + r, r, color);
+        self.circle(x + width - r - 1, y + r, r, color);
+        self.circle(x + r, y + height - r - 1, r, color);
+        self.circle(x + width - r - 1, y + height - r - 1, r, color);
+    }
+
     fn icon(&mut self, x: usize, y: usize, color: u32, mark: u8) {
         self.rect(x, y, 38, 38, color);
         match mark {
@@ -89,6 +118,8 @@ impl Canvas<'_> {
 ///
 /// The stride is measured in pixels, not bytes. The supplied slice must cover
 /// stride multiplied by height pixels. Returns false for invalid dimensions.
+/// Draw the macOS-inspired KolibriX Desktop shell into an RGBX framebuffer.
+/// The stride is measured in pixels. Returns false for invalid dimensions.
 pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usize) -> bool {
     if width < 480 || height < 320 || stride < width {
         return false;
@@ -102,82 +133,101 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
 
     let mut canvas = Canvas { pixels, width, height, stride };
 
-    canvas.rect(0, 0, width, height, BACKGROUND);
-    canvas.rect(width / 2, 42, width / 2, height.saturating_sub(82), BACKGROUND_LIGHT);
-    canvas.rect(width / 2 + 32, 42, 2, height.saturating_sub(82), 0x00243A57);
-    canvas.rect(width / 2 + 64, 42, 2, height.saturating_sub(82), 0x00243A57);
+    // Layered blue-violet wallpaper, drawn without allocation or image decoding.
+    let bands = [
+        0x003B6D9A, 0x00345F91, 0x002D5489, 0x00274980,
+        0x00243F73, 0x00213668, 0x001D305D, 0x001A2B53,
+    ];
+    for (index, color) in bands.iter().enumerate() {
+        let y = index * height / bands.len();
+        let next = (index + 1) * height / bands.len();
+        canvas.rect(0, y, width, next.saturating_sub(y), *color);
+    }
+    // Soft geometric light forms in the wallpaper.
+    canvas.circle(width.saturating_mul(3) / 4, height / 3, height.min(width) / 3, 0x00305283);
+    canvas.circle(width.saturating_mul(3) / 4 + 18, height / 3 + 12, height.min(width) / 4, 0x00365C8E);
 
-    canvas.rect(0, 0, width, 34, 0x00101B2A);
-    canvas.text(18, 12, "KOLIBRIX", 1, WHITE);
-    canvas.text(width.saturating_sub(154), 12, "DESKTOP 0.1", 1, 0x00D8E4F2);
+    // macOS-like menu bar.
+    canvas.rect(0, 0, width, 30, 0x00E8EEF5);
+    canvas.circle(18, 10, 5, 0x00F26A63);
+    canvas.circle(34, 10, 5, 0x00F5C451);
+    canvas.circle(50, 10, 5, 0x0057C66B);
+    canvas.text(70, 12, "KOLIBRIX", 1, 0x001B2A3A);
+    canvas.text(148, 12, "FILE  EDIT  VIEW  GO  WINDOW", 1, 0x0038495B);
+    canvas.text(width.saturating_sub(112), 12, "DESKTOP", 1, 0x0038495B);
 
-    let icon_x = 26;
+    // Desktop shortcuts aligned along the left edge.
+    let icon_x = 28;
     let mut icon_y = 66;
-    canvas.icon(icon_x, icon_y, BLUE, 0);
-    canvas.text(icon_x, icon_y + 45, "FILES", 1, WHITE);
-    icon_y += 92;
-    canvas.icon(icon_x, icon_y, GREEN, 1);
-    canvas.text(icon_x - 2, icon_y + 45, "TERMINAL", 1, WHITE);
-    icon_y += 92;
-    canvas.icon(icon_x, icon_y, ORANGE, 2);
-    canvas.text(icon_x - 2, icon_y + 45, "SETTINGS", 1, WHITE);
+    for (label, color, mark) in [
+        ("FILES", BLUE, 0),
+        ("TERMINAL", GREEN, 1),
+        ("SETTINGS", ORANGE, 2),
+    ] {
+        canvas.round_rect(icon_x, icon_y, 48, 48, 10, color);
+        canvas.icon(icon_x + 5, icon_y + 5, color, mark);
+        canvas.text(icon_x.saturating_sub(3), icon_y + 54, label, 1, WHITE);
+        icon_y += 96;
+    }
 
-    let window_width = width.saturating_sub(180).min(760);
-    let window_height = height.saturating_sub(150).min(440);
+    // Center welcome window with traffic-light controls and a sidebar.
+    let window_width = width.saturating_sub(120).min(760);
+    let window_height = height.saturating_sub(150).min(430);
     let window_x = (width - window_width) / 2;
     let window_y = (height - window_height) / 2;
-    canvas.rect(window_x + 5, window_y + 7, window_width, window_height, 0x00607186);
-    canvas.rect(window_x, window_y, window_width, window_height, PANEL);
-    canvas.rect(window_x, window_y, window_width, 38, BLUE);
-    canvas.text(window_x + 16, window_y + 14, "WELCOME TO KOLIBRIX", 2, WHITE);
+    canvas.round_rect(window_x + 6, window_y + 8, window_width, window_height, 12, 0x00405068);
+    canvas.round_rect(window_x, window_y, window_width, window_height, 12, 0x00F4F6FA);
+    canvas.round_rect(window_x, window_y, window_width, 40, 12, 0x00E4E9F0);
+    canvas.rect(window_x, window_y + 24, window_width, 16, 0x00E4E9F0);
+    canvas.circle(window_x + 20, window_y + 19, 5, 0x00F26A63);
+    canvas.circle(window_x + 38, window_y + 19, 5, 0x00F5C451);
+    canvas.circle(window_x + 56, window_y + 19, 5, 0x0057C66B);
+    canvas.text(window_x + 78, window_y + 17, "WELCOME TO KOLIBRIX", 1, TEXT);
 
-    let rail_width = 154.min(window_width / 3);
-    canvas.rect(window_x, window_y + 38, rail_width, window_height - 38, PANEL_DARK);
-    canvas.text(window_x + 18, window_y + 64, "HOME", 2, BLUE_DARK);
-    canvas.text(window_x + 18, window_y + 100, "FILES", 2, TEXT);
-    canvas.text(window_x + 18, window_y + 136, "SYSTEM", 2, TEXT);
-    canvas.text(window_x + 18, window_y + 172, "ABOUT", 2, TEXT);
+    let rail_width = 148.min(window_width / 3);
+    canvas.rect(window_x, window_y + 40, rail_width, window_height.saturating_sub(40), 0x00E9EDF3);
+    canvas.round_rect(window_x + 12, window_y + 58, rail_width.saturating_sub(24), 30, 7, 0x00D6E5F8);
+    canvas.text(window_x + 24, window_y + 70, "OVERVIEW", 1, BLUE_DARK);
+    canvas.text(window_x + 24, window_y + 112, "FILES", 1, TEXT);
+    canvas.text(window_x + 24, window_y + 148, "SYSTEM", 1, TEXT);
+    canvas.text(window_x + 24, window_y + 184, "ABOUT", 1, TEXT);
 
-    let content_x = window_x + rail_width + 26;
+    let content_x = window_x + rail_width + 24;
     let content_y = window_y + 72;
-    canvas.text(content_x, content_y, "YOUR DESKTOP IS READY", 2, TEXT);
-    canvas.text(content_x, content_y + 28, "A NATIVE RUST OPERATING SYSTEM", 1, MUTED);
-    canvas.rect(content_x, content_y + 58, window_width.saturating_sub(rail_width + 54), 1, PANEL_DARK);
+    canvas.text(content_x, content_y, "A FRESH DESKTOP", 2, TEXT);
+    canvas.text(content_x, content_y + 30, "A lightweight operating system, built in Rust.", 1, MUTED);
+    canvas.rect(content_x, content_y + 56, window_width.saturating_sub(rail_width + 48), 1, 0x00D8DEE7);
 
-    let tile_width = window_width.saturating_sub(rail_width + 66) / 3;
-    let tile_y = content_y + 82;
+    let tile_width = window_width.saturating_sub(rail_width + 58) / 3;
+    let tile_y = content_y + 76;
     for (index, (label, color, mark)) in [
         ("FILES", BLUE, 0),
         ("TERMINAL", GREEN, 1),
         ("SETTINGS", ORANGE, 2),
     ].iter().enumerate() {
         let tile_x = content_x + index * (tile_width + 8);
-        canvas.rect(tile_x, tile_y, tile_width, 112, WHITE);
-        canvas.rect(tile_x, tile_y, tile_width, 3, *color);
-        canvas.icon(tile_x + 12, tile_y + 14, *color, *mark);
-        canvas.text(tile_x + 12, tile_y + 66, label, 1, TEXT);
-        canvas.text(tile_x + 12, tile_y + 84, "COMING SOON", 1, MUTED);
+        canvas.round_rect(tile_x, tile_y, tile_width, 104, 9, WHITE);
+        canvas.round_rect(tile_x, tile_y, tile_width, 4, 2, *color);
+        canvas.round_rect(tile_x + 12, tile_y + 12, 38, 38, 8, *color);
+        canvas.icon(tile_x + 12, tile_y + 12, *color, *mark);
+        canvas.text(tile_x + 12, tile_y + 62, label, 1, TEXT);
+        canvas.text(tile_x + 12, tile_y + 80, "COMING SOON", 1, MUTED);
     }
 
-    let footer_y = window_y + window_height.saturating_sub(54);
-    canvas.rect(content_x, footer_y - 12, window_width.saturating_sub(rail_width + 54), 1, PANEL_DARK);
-    canvas.text(content_x, footer_y + 6, "EARLY DEVELOPMENT BUILD", 1, MUTED);
-    let button_width = 126.min(window_width / 3);
-    let button_x = window_x + window_width.saturating_sub(button_width + 22);
-    canvas.rect(button_x, footer_y - 2, button_width, 30, BLUE);
-    canvas.text(button_x + 20, footer_y + 9, "GET STARTED", 1, WHITE);
-
-    let taskbar_y = height - 42;
-    canvas.rect(0, taskbar_y, width, 42, 0x00101B2A);
-    canvas.rect(12, taskbar_y + 7, 30, 28, BLUE);
-    canvas.rect(19, taskbar_y + 13, 16, 3, WHITE);
-    canvas.rect(19, taskbar_y + 19, 16, 3, WHITE);
-    canvas.rect(19, taskbar_y + 25, 16, 3, WHITE);
-    canvas.text(56, taskbar_y + 18, "START", 1, WHITE);
-    canvas.rect(122, taskbar_y + 9, 1, 24, 0x00405268);
-    canvas.rect(140, taskbar_y + 9, 30, 24, 0x00243A52);
-    canvas.rect(180, taskbar_y + 9, 30, 24, 0x00243A52);
-    canvas.text(width.saturating_sub(104), taskbar_y + 18, "KOLIBRIX", 1, 0x00D8E4F2);
+    // Floating translucent-style Dock.
+    let dock_width = 300.min(width.saturating_sub(32));
+    let dock_height = 54;
+    let dock_x = (width - dock_width) / 2;
+    let dock_y = height.saturating_sub(68);
+    canvas.round_rect(dock_x + 3, dock_y + 4, dock_width, dock_height, 14, 0x003A4A61);
+    canvas.round_rect(dock_x, dock_y, dock_width, dock_height, 14, 0x00E8EDF4);
+    let dock_colors = [BLUE, GREEN, ORANGE, 0x008B78D1, 0x00D66C91];
+    for (index, color) in dock_colors.iter().enumerate() {
+        let x = dock_x + 12 + index * 56;
+        canvas.round_rect(x, dock_y + 8, 38, 38, 9, *color);
+        canvas.circle(x + 19, dock_y + 19, 7, WHITE);
+        canvas.rect(x + 10, dock_y + 29, 18, 3, WHITE);
+    }
 
     true
 }
@@ -195,20 +245,19 @@ pub fn draw_start_menu(pixels: &mut [u32], width: usize, height: usize, stride: 
         return false;
     }
     let mut canvas = Canvas { pixels, width, height, stride };
-    let menu_width = 236.min(width.saturating_sub(24));
-    let menu_height = 224.min(height.saturating_sub(58));
-    let x = 12;
-    let y = height - 48 - menu_height;
-    canvas.rect(x + 4, y + 5, menu_width, menu_height, 0x00607186);
-    canvas.rect(x, y, menu_width, menu_height, PANEL);
-    canvas.rect(x, y, menu_width, 38, BLUE);
-    canvas.text(x + 14, y + 14, "KOLIBRIX MENU", 1, WHITE);
-    for (index, label) in ["FILES", "TERMINAL", "SETTINGS", "POWER"] .iter().enumerate() {
-        let row_y = y + 52 + index * 40;
-        canvas.rect(x + 10, row_y - 6, menu_width - 20, 32, WHITE);
-        canvas.text(x + 22, row_y + 5, label, 1, TEXT);
+    let menu_width = 260.min(width.saturating_sub(24));
+    let menu_height = 236.min(height.saturating_sub(72));
+    let x = (width - menu_width) / 2;
+    let y = height - 68 - menu_height;
+    canvas.round_rect(x + 4, y + 6, menu_width, menu_height, 14, 0x00405068);
+    canvas.round_rect(x, y, menu_width, menu_height, 14, 0x00F2F5F9);
+    canvas.text(x + 18, y + 22, "KOLIBRIX", 2, TEXT);
+    canvas.text(x + 18, y + 48, "QUICK ACCESS", 1, MUTED);
+    for (index, label) in ["FILES", "TERMINAL", "SETTINGS", "POWER"].iter().enumerate() {
+        let row_y = y + 68 + index * 36;
+        canvas.round_rect(x + 10, row_y, menu_width - 20, 30, 7, WHITE);
+        canvas.text(x + 24, row_y + 11, label, 1, TEXT);
     }
-    canvas.text(x + 14, y + menu_height - 14, "SPACE TO CLOSE", 1, MUTED);
     true
 }
 
@@ -218,8 +267,8 @@ pub fn draw_app_window(pixels: &mut [u32], width: usize, height: usize, stride: 
         return false;
     }
     let mut canvas = Canvas { pixels, width, height, stride };
-    let panel_width = 420.min(width.saturating_sub(80));
-    let panel_height = 220.min(height.saturating_sub(100));
+    let panel_width = 440.min(width.saturating_sub(60));
+    let panel_height = 250.min(height.saturating_sub(80));
     let x = (width - panel_width) / 2;
     let y = (height - panel_height) / 2;
     let title = match app {
@@ -228,14 +277,17 @@ pub fn draw_app_window(pixels: &mut [u32], width: usize, height: usize, stride: 
         3 => "SETTINGS",
         _ => "KOLIBRIX APP",
     };
-    canvas.rect(x + 4, y + 5, panel_width, panel_height, 0x00607186);
-    canvas.rect(x, y, panel_width, panel_height, PANEL);
-    canvas.rect(x, y, panel_width, 36, BLUE);
-    canvas.text(x + 14, y + 13, title, 2, WHITE);
-    canvas.rect(x + panel_width - 28, y + 10, 16, 16, 0x00C94E58);
-    canvas.text(x + 24, y + 72, "APP PLACEHOLDER", 2, TEXT);
-    canvas.text(x + 24, y + 106, "NATIVE SERVICES ARE IN DEVELOPMENT", 1, MUTED);
-    canvas.text(x + 24, y + 132, "PRESS ESC TO CLOSE", 1, BLUE_DARK);
+    canvas.round_rect(x + 5, y + 7, panel_width, panel_height, 12, 0x00405068);
+    canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00F4F6FA);
+    canvas.round_rect(x, y, panel_width, 40, 12, 0x00E4E9F0);
+    canvas.rect(x, y + 24, panel_width, 16, 0x00E4E9F0);
+    canvas.circle(x + 20, y + 19, 5, 0x00F26A63);
+    canvas.circle(x + 38, y + 19, 5, 0x00F5C451);
+    canvas.circle(x + 56, y + 19, 5, 0x0057C66B);
+    canvas.text(x + 78, y + 17, title, 1, TEXT);
+    canvas.text(x + 24, y + 82, "APP PLACEHOLDER", 2, TEXT);
+    canvas.text(x + 24, y + 116, "NATIVE SERVICES ARE IN DEVELOPMENT", 1, MUTED);
+    canvas.text(x + 24, y + 146, "PRESS ESC TO CLOSE", 1, BLUE_DARK);
     true
 }
 
