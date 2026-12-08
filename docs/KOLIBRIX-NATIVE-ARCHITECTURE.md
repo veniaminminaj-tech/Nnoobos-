@@ -4,9 +4,40 @@
 
 KolibriX is a native, Rust-led x86_64 operating system. The Linux-based
 kolibrix-hybrid experiment remains a separate legacy branch and is not the
-base of Nano or Native Desktop.
+base of either native edition.
 
-## Lubuntu command-line scope
+## Editions and installation model
+
+| Edition | Delivery | Installation requirement | Image target |
+|---|---|---|---:|
+| KolibriX CLI (Nano) | Live bootable USB/ISO | No installation to the PC's internal drive | 100 MB |
+| KolibriX Desktop | Dedicated installer ISO | Installed to a selected SSD/HDD | 1 GB maximum |
+
+The CLI edition is portable: boot it from USB or other bootable media and
+start the command-line environment without installing it to the computer.
+The Desktop edition is a separate graphical product and is installed onto
+internal storage through its installer. These are separate deliverables,
+not two modes that silently install themselves.
+
+The size figures are engineering budgets, not claims about current build
+sizes. CI must measure each published artifact and fail if it exceeds its
+edition's budget.
+
+### Desktop installer safety requirements
+
+- Show available disks and their sizes/models; require the user to select a
+  target disk.
+- Clearly explain which partitions and data will be affected before writing.
+- Never format, repartition, or overwrite storage without an explicit final
+  confirmation of the selected operation.
+- Do not silently remove Windows or existing user data. A future dual-boot
+  option must be explicit and tested.
+- Support and test UEFI and legacy BIOS boot paths independently.
+- Provide a recovery/abort path before destructive disk operations begin.
+- Never run automated installation or partitioning against the developer's
+  host machine in CI.
+
+## Lubuntu command-line reference
 
 Lubuntu is used only as a command-line usability reference:
 - familiar terminal workflow and shell conventions;
@@ -20,19 +51,7 @@ A familiar command name does not mean the Linux executable itself can run on
 the native kernel. Linux ELF programs require Linux system calls and runtime
 conventions. Native commands will be implemented as small built-ins or native
 programs. Linux compatibility is optional future work and must not be a
-dependency of Nano.
-
-## Editions and size budgets
-
-| Edition | Image target | Scope |
-|---|---:|---|
-| KolibriX Nano | 100 MB | Kernel, boot files, native shell, essential drivers and utilities |
-| KolibriX Desktop | 1 GB maximum | Nano plus native GUI, file manager, settings and a small app set |
-
-These are engineering budgets, not claims about current build size. CI must
-report the exact artifact size and fail if an edition exceeds its budget.
-Optional development tools, including a full Rust toolchain, must be separate
-downloads and must not be bundled into Nano by default.
+dependency of the CLI edition.
 
 ## Native architecture
 
@@ -43,7 +62,9 @@ downloads and must not be bundled into Nano by default.
 5. Virtual filesystem and a small native userspace ABI.
 6. Native command interpreter and built-in commands.
 7. Native graphical compositor/window manager for Desktop.
-8. Optional Linux compatibility layer only after the native system is stable.
+8. Desktop installer and disk/partition management, added only after stable
+   storage drivers and filesystem support.
+9. Optional Linux compatibility layer only after the native system is stable.
 
 ## Command-line milestones
 
@@ -61,7 +82,8 @@ services and tests exist.
 
 ## Reliability rules
 
-- Keep Nano independent of Linux, APT, desktop environments and network access.
+- Keep the CLI edition independent of Linux, APT, desktop environments and
+  network access.
 - Do not add a package merely because it is convenient; document its size and
   runtime dependencies.
 - Keep kernel and host-tool tests separate.
@@ -69,4 +91,5 @@ services and tests exist.
 - Check BIOS and UEFI independently; a running QEMU process alone is not proof
   that the kernel reached its success marker.
 - Report artifact size, boot marker and test results from actual CI output.
-- Never run automated installation or partitioning against the host machine.
+- Installer testing must use disposable virtual disks in QEMU, never the
+  developer's real system disk.
