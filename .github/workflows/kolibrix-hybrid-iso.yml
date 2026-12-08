@@ -62,6 +62,7 @@ jobs:
           sudo xorriso \
             -indev binary.iso \
             -outdev ../artifacts/KolibriX-Hybrid-test-amd64.iso \
+            -volid KOLIBRIX_HYBRID \
             -boot_image any replay \
             -boot_image any grub2_mbr=/usr/lib/grub/i386-pc/boot_hybrid.img \
             -boot_image any partition_table=on \
