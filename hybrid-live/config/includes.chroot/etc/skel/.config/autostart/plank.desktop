@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=KolibriX Dock
+Comment=Quick access dock
+Exec=plank
+OnlyShowIn=LXQt;
+X-LXQt-Need-Tray=false
