@@ -272,6 +272,7 @@ fn run_desktop_loop() -> ! {
                 0x01 => {
                     active_app = 0;
                     menu_open = false;
+                    serial_write("Desktop input: closed active window\\n");
                 }
                 0x39 | 0x1C => {
                     if active_app != 0 {
@@ -279,18 +280,22 @@ fn run_desktop_loop() -> ! {
                     } else {
                         menu_open = !menu_open;
                     }
+                    serial_write("Desktop input: launcher toggled\\n");
                 }
                 0x21 => {
                     active_app = 1;
                     menu_open = false;
+                    serial_write("Desktop input: files opened\\n");
                 }
                 0x14 => {
                     active_app = 2;
                     menu_open = false;
+                    serial_write("Desktop input: terminal opened\\n");
                 }
                 0x1F => {
                     active_app = 3;
                     menu_open = false;
+                    serial_write("Desktop input: settings opened\\n");
                 }
                 _ => {}
             }
