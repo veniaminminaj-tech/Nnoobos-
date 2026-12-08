@@ -207,7 +207,7 @@ fn draw_boot_desktop() -> bool {
 }
 
 #[cfg(feature = "desktop")]
-fn render_desktop(menu_open: bool, active_app: u8) -> bool {
+fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8) -> bool {
     let Some(response) = FRAMEBUFFER_REQUEST.response() else {
         return false;
     };
@@ -237,7 +237,9 @@ fn render_desktop(menu_open: bool, active_app: u8) -> bool {
     if menu_open {
         kolibrix_desktop_core::draw_start_menu(buffer, width, height, stride);
     }
-    if active_app != 0 {
+    if active_app == 4 {
+        kolibrix_desktop_core::draw_browser_window(buffer, width, height, stride, browser_page);
+    } else if active_app != 0 {
         kolibrix_desktop_core::draw_app_window(buffer, width, height, stride, active_app);
     }
     true
@@ -245,7 +247,7 @@ fn render_desktop(menu_open: bool, active_app: u8) -> bool {
 
 #[cfg(feature = "desktop")]
 fn draw_native_desktop() -> bool {
-    render_desktop(false, 0)
+    render_desktop(false, 0, 0)
 }
 
 #[cfg(feature = "desktop")]
@@ -262,6 +264,7 @@ fn read_keyboard_scancode() -> Option<u8> {
 fn run_desktop_loop() -> ! {
     let mut menu_open = false;
     let mut active_app = 0_u8;
+    let mut browser_page = 0_u8;
     serial_write("Desktop keyboard: PS/2 polling enabled; SPACE opens launcher.\n");
     loop {
         if let Some(scancode) = read_keyboard_scancode() {
@@ -297,9 +300,19 @@ fn run_desktop_loop() -> ! {
                     menu_open = false;
                     serial_write("Desktop input: settings opened\\n");
                 }
+                0x30 => {
+                    active_app = 4;
+                    browser_page = 0;
+                    menu_open = false;
+                    serial_write("Desktop input: browser opened\\n");
+                }
+                0x02..=0x05 if active_app == 4 => {
+                    browser_page = scancode - 0x02;
+                    serial_write("Browser: offline page changed\\n");
+                }
                 _ => {}
             }
-            render_desktop(menu_open, active_app);
+            render_desktop(menu_open, active_app, browser_page);
         }
         core::hint::spin_loop();
     }
