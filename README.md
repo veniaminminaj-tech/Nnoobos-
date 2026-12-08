@@ -52,7 +52,7 @@ not required by the CLI edition.
 
 The CLI kernel has an initial interactive serial console with help, clear,
 echo, uname and version. It is a bring-up console, not yet a normal keyboard-
-driven PC terminal. The Desktop renderer draws a macOS-inspired wallpaper,
+driven PC terminal. The Desktop boot entry requests a 1920×1080×32 framebuffer, and the native Desktop renderer requires at least Full HD (1920×1080). Displays or virtual machines that cannot provide this mode will not start the graphical shell. The Desktop renderer draws a macOS-inspired wallpaper,
 traffic-light window controls, a Windows-style taskbar with Dock-like icon
 magnification, shortcuts, a launcher and app windows. Press B to open
 KolibriX Browser; keys 1-4 switch between its built-in Home, About, Help and
