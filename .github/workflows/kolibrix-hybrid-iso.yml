@@ -110,7 +110,7 @@ jobs:
           sock.connect("/tmp/kolibrix-bios.qmp")
           stream = sock.makefile("rwb")
           stream.readline()
-          stream.write(b'{"execute":"qmp_capabilities"}\\r\\n')
+          stream.write(b'{"execute":"qmp_capabilities"}\r\n')
           stream.flush()
           while True:
               msg = json.loads(stream.readline())
@@ -118,7 +118,7 @@ jobs:
                   if "error" in msg:
                       raise SystemExit(f"QMP negotiation failed: {msg['error']}")
                   break
-          stream.write(b'{"execute":"query-status"}\\r\\n')
+          stream.write(b'{"execute":"query-status"}\r\n')
           stream.flush()
           while True:
               msg = json.loads(stream.readline())
@@ -162,7 +162,7 @@ jobs:
           sock.connect("/tmp/kolibrix-uefi.qmp")
           stream = sock.makefile("rwb")
           stream.readline()
-          stream.write(b'{"execute":"qmp_capabilities"}\\r\\n')
+          stream.write(b'{"execute":"qmp_capabilities"}\r\n')
           stream.flush()
           while True:
               msg = json.loads(stream.readline())
@@ -170,7 +170,7 @@ jobs:
                   if "error" in msg:
                       raise SystemExit(f"QMP negotiation failed: {msg['error']}")
                   break
-          stream.write(b'{"execute":"query-status"}\\r\\n')
+          stream.write(b'{"execute":"query-status"}\r\n')
           stream.flush()
           while True:
               msg = json.loads(stream.readline())
