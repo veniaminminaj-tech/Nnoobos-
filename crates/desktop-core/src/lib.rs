@@ -182,6 +182,63 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
     true
 }
 
+fn valid_buffer(pixels_len: usize, width: usize, height: usize, stride: usize) -> bool {
+    if width < 480 || height < 320 || stride < width {
+        return false;
+    }
+    stride.checked_mul(height).is_some_and(|required| pixels_len >= required)
+}
+
+/// Draw the launcher menu over an existing desktop frame.
+pub fn draw_start_menu(pixels: &mut [u32], width: usize, height: usize, stride: usize) -> bool {
+    if !valid_buffer(pixels.len(), width, height, stride) {
+        return false;
+    }
+    let mut canvas = Canvas { pixels, width, height, stride };
+    let menu_width = 236.min(width.saturating_sub(24));
+    let menu_height = 224.min(height.saturating_sub(58));
+    let x = 12;
+    let y = height - 48 - menu_height;
+    canvas.rect(x + 4, y + 5, menu_width, menu_height, 0x00607186);
+    canvas.rect(x, y, menu_width, menu_height, PANEL);
+    canvas.rect(x, y, menu_width, 38, BLUE);
+    canvas.text(x + 14, y + 14, "KOLIBRIX MENU", 1, WHITE);
+    for (index, label) in ["FILES", "TERMINAL", "SETTINGS", "POWER"] .iter().enumerate() {
+        let row_y = y + 52 + index * 40;
+        canvas.rect(x + 10, row_y - 6, menu_width - 20, 32, WHITE);
+        canvas.text(x + 22, row_y + 5, label, 1, TEXT);
+    }
+    canvas.text(x + 14, y + menu_height - 14, "SPACE TO CLOSE", 1, MUTED);
+    true
+}
+
+/// Draw a simple native app window for the selected launcher shortcut.
+pub fn draw_app_window(pixels: &mut [u32], width: usize, height: usize, stride: usize, app: u8) -> bool {
+    if app == 0 || !valid_buffer(pixels.len(), width, height, stride) {
+        return false;
+    }
+    let mut canvas = Canvas { pixels, width, height, stride };
+    let panel_width = 420.min(width.saturating_sub(80));
+    let panel_height = 220.min(height.saturating_sub(100));
+    let x = (width - panel_width) / 2;
+    let y = (height - panel_height) / 2;
+    let title = match app {
+        1 => "FILES",
+        2 => "TERMINAL",
+        3 => "SETTINGS",
+        _ => "KOLIBRIX APP",
+    };
+    canvas.rect(x + 4, y + 5, panel_width, panel_height, 0x00607186);
+    canvas.rect(x, y, panel_width, panel_height, PANEL);
+    canvas.rect(x, y, panel_width, 36, BLUE);
+    canvas.text(x + 14, y + 13, title, 2, WHITE);
+    canvas.rect(x + panel_width - 28, y + 10, 16, 16, 0x00C94E58);
+    canvas.text(x + 24, y + 72, "APP PLACEHOLDER", 2, TEXT);
+    canvas.text(x + 24, y + 106, "NATIVE SERVICES ARE IN DEVELOPMENT", 1, MUTED);
+    canvas.text(x + 24, y + 132, "PRESS ESC TO CLOSE", 1, BLUE_DARK);
+    true
+}
+
 fn glyph(character: u8) -> [u8; 7] {
     match character {
         b'A' => [14, 17, 17, 31, 17, 17, 17],
