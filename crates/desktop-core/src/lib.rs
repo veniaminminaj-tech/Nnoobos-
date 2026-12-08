@@ -356,6 +356,94 @@ pub fn draw_app_window(pixels: &mut [u32], width: usize, height: usize, stride: 
 }
 
 
+/// Draw the native File Explorer. Folder IDs are virtual until VFS/storage exist.
+pub fn draw_file_explorer_window(
+    pixels: &mut [u32], width: usize, height: usize, stride: usize, folder: u8,
+) -> bool {
+    if !valid_buffer(pixels.len(), width, height, stride) {
+        return false;
+    }
+    let mut canvas = Canvas { pixels, width, height, stride };
+    let panel_width = 680.min(width.saturating_sub(40));
+    let panel_height = 420.min(height.saturating_sub(90));
+    let x = (width - panel_width) / 2;
+    let y = (height - panel_height) / 2;
+    canvas.round_rect(x + 5, y + 7, panel_width, panel_height, 12, 0x00405068);
+    canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00F8FAFD);
+    canvas.round_rect(x, y, panel_width, 42, 12, 0x00E4EAF2);
+    canvas.rect(x, y + 24, panel_width, 18, 0x00E4EAF2);
+    canvas.circle(x + 20, y + 20, 5, 0x00F26A63);
+    canvas.circle(x + 38, y + 20, 5, 0x00F5C451);
+    canvas.circle(x + 56, y + 20, 5, 0x0057C66B);
+    canvas.text(x + 78, y + 18, "FILE EXPLORER", 1, TEXT);
+
+    let folder_names = ["ROOT /", "BOOT", "SYSTEM", "APPS", "USERS", "TMP"];
+    let folder_index = (folder as usize).min(folder_names.len() - 1);
+    canvas.round_rect(x + 16, y + 54, panel_width - 32, 32, 7, WHITE);
+    canvas.text(x + 30, y + 66, folder_names[folder_index], 1, BLUE_DARK);
+    canvas.rect(x + 1, y + 98, panel_width - 2, 1, 0x00D8DEE7);
+
+    canvas.round_rect(x + 16, y + 112, 150, panel_height - 130, 8, 0x00E9EDF3);
+    canvas.text(x + 28, y + 128, "LOCATIONS", 1, MUTED);
+    for (index, label) in ["ROOT", "BOOT", "SYSTEM", "APPS", "USERS", "TMP"].iter().enumerate() {
+        let row_y = y + 154 + index * 30;
+        if index == folder_index {
+            canvas.round_rect(x + 22, row_y - 5, 138, 25, 5, 0x00D6E5F8);
+        }
+        canvas.text(x + 32, row_y + 2, label, 1, TEXT);
+    }
+
+    let content_x = x + 188;
+    canvas.text(content_x, y + 128, "THIS PC", 2, TEXT);
+    if folder_index == 0 {
+        for (index, label) in ["1 BOOT", "2 SYSTEM", "3 APPS", "4 USERS", "5 TMP"].iter().enumerate() {
+            let row_y = y + 176 + index * 34;
+            canvas.round_rect(content_x, row_y - 8, panel_width - 220, 28, 5, WHITE);
+            canvas.text(content_x + 12, row_y + 2, label, 1, BLUE_DARK);
+            canvas.text(x + panel_width - 105, row_y + 2, "FOLDER", 1, MUTED);
+        }
+    } else {
+        canvas.text(content_x, y + 184, "DIRECTORY SELECTED", 1, GREEN);
+        canvas.text(content_x, y + 218, "VFS NOT MOUNTED YET", 1, ORANGE);
+        canvas.text(content_x, y + 246, "FILE LIST WILL APPEAR", 1, MUTED);
+        canvas.text(content_x, y + 266, "WHEN STORAGE IS READY.", 1, MUTED);
+    }
+    canvas.text(x + 24, y + panel_height - 28, "1-5 OPEN FOLDER   BACKSPACE GO TO ROOT   ESC CLOSE", 1, MUTED);
+    true
+}
+
+/// Draw the native keyboard-driven CLI terminal window.
+pub fn draw_terminal_window(
+    pixels: &mut [u32], width: usize, height: usize, stride: usize,
+    input: &str, output: &str,
+) -> bool {
+    if !valid_buffer(pixels.len(), width, height, stride) {
+        return false;
+    }
+    let mut canvas = Canvas { pixels, width, height, stride };
+    let panel_width = 700.min(width.saturating_sub(40));
+    let panel_height = 420.min(height.saturating_sub(90));
+    let x = (width - panel_width) / 2;
+    let y = (height - panel_height) / 2;
+    canvas.round_rect(x + 5, y + 7, panel_width, panel_height, 12, 0x00405068);
+    canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00151D29);
+    canvas.round_rect(x, y, panel_width, 42, 12, 0x00263343);
+    canvas.rect(x, y + 24, panel_width, 18, 0x00263343);
+    canvas.circle(x + 20, y + 20, 5, 0x00F26A63);
+    canvas.circle(x + 38, y + 20, 5, 0x00F5C451);
+    canvas.circle(x + 56, y + 20, 5, 0x0057C66B);
+    canvas.text(x + 78, y + 18, "KOLIBRIX CLI", 1, WHITE);
+    canvas.text(x + 24, y + 76, "NATIVE COMMAND LINE", 1, 0x0088B8E8);
+    canvas.text(x + 24, y + 110, "HELP  LS  PWD  WHOAMI  UNAME  VERSION  ECHO  CLEAR", 1, 0x00C2CEDB);
+    canvas.text(x + 24, y + 170, "OUTPUT:", 1, 0x0088B8E8);
+    canvas.text(x + 24, y + 194, output, 1, WHITE);
+    canvas.rect(x + 20, y + panel_height - 70, panel_width - 40, 1, 0x00445467);
+    canvas.text(x + 24, y + panel_height - 48, "KX> ", 1, 0x0057C99A);
+    canvas.text(x + 54, y + panel_height - 48, input, 1, WHITE);
+    canvas.text(x + 24, y + panel_height - 24, "TYPE COMMAND AND PRESS ENTER   ESC CLOSES", 1, 0x008A9AAD);
+    true
+}
+
 /// Draw KolibriX Browser with built-in offline pages.
 /// Page IDs: 0 home, 1 about, 2 help, 3 network status.
 pub fn draw_browser_window(
@@ -535,6 +623,16 @@ mod tests {
         assert!(draw_desktop(&mut pixels, 800, 600, 800));
         assert!(draw_start_menu(&mut pixels, 800, 600, 800));
         assert!(pixels.contains(&0x00F2F5F9));
+    }
+
+    #[test]
+    fn draws_file_explorer_and_terminal_windows() {
+        let mut pixels = vec![0; 800 * 600];
+        assert!(draw_desktop(&mut pixels, 800, 600, 800));
+        assert!(draw_file_explorer_window(&mut pixels, 800, 600, 800, 0));
+        assert!(draw_file_explorer_window(&mut pixels, 800, 600, 800, 3));
+        assert!(draw_terminal_window(&mut pixels, 800, 600, 800, "echo hello", "HELLO"));
+        assert!(!draw_file_explorer_window(&mut pixels, 320, 200, 320, 0));
     }
 
     #[test]
