@@ -207,7 +207,7 @@ fn draw_boot_desktop() -> bool {
 }
 
 #[cfg(feature = "desktop")]
-fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8) -> bool {
+fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_folder: u8, terminal_input: &str, terminal_output: &str) -> bool {
     let Some(response) = FRAMEBUFFER_REQUEST.response() else {
         return false;
     };
@@ -237,17 +237,19 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8) -> bool {
     if menu_open {
         kolibrix_desktop_core::draw_start_menu(buffer, width, height, stride);
     }
-    if active_app == 4 {
-        kolibrix_desktop_core::draw_browser_window(buffer, width, height, stride, browser_page);
-    } else if active_app != 0 {
-        kolibrix_desktop_core::draw_app_window(buffer, width, height, stride, active_app);
+    match active_app {
+        1 => { kolibrix_desktop_core::draw_file_explorer_window(buffer, width, height, stride, explorer_folder); }
+        2 => { kolibrix_desktop_core::draw_terminal_window(buffer, width, height, stride, terminal_input, terminal_output); }
+        4 => { kolibrix_desktop_core::draw_browser_window(buffer, width, height, stride, browser_page); }
+        3 => { kolibrix_desktop_core::draw_app_window(buffer, width, height, stride, active_app); }
+        _ => {}
     }
     true
 }
 
 #[cfg(feature = "desktop")]
 fn draw_native_desktop() -> bool {
-    render_desktop(false, 0, 0)
+    render_desktop(false, 0, 0, 0, "", "TYPE HELP TO LIST COMMANDS")
 }
 
 #[cfg(feature = "desktop")]
@@ -261,58 +263,164 @@ fn read_keyboard_scancode() -> Option<u8> {
 }
 
 #[cfg(feature = "desktop")]
+fn keyboard_ascii(scancode: u8) -> Option<u8> {
+    Some(match scancode {
+        0x02 => b'1', 0x03 => b'2', 0x04 => b'3', 0x05 => b'4', 0x06 => b'5',
+        0x07 => b'6', 0x08 => b'7', 0x09 => b'8', 0x0A => b'9', 0x0B => b'0',
+        0x0C => b'-', 0x10 => b'q', 0x11 => b'w', 0x12 => b'e', 0x13 => b'r',
+        0x14 => b't', 0x15 => b'y', 0x16 => b'u', 0x17 => b'i', 0x18 => b'o',
+        0x19 => b'p', 0x1E => b'a', 0x1F => b's', 0x20 => b'd', 0x21 => b'f',
+        0x22 => b'g', 0x23 => b'h', 0x24 => b'j', 0x25 => b'k', 0x26 => b'l',
+        0x2C => b'z', 0x2D => b'x', 0x2E => b'c', 0x2F => b'v', 0x30 => b'b',
+        0x31 => b'n', 0x32 => b'm', 0x33 => b',', 0x34 => b'.', 0x35 => b'/',
+        0x39 => b' ',
+        _ => return None,
+    })
+}
+
+#[cfg(feature = "desktop")]
+fn set_terminal_output(output: &mut [u8; 96], message: &str) {
+    output.fill(0);
+    let length = message.len().min(output.len());
+    output[..length].copy_from_slice(&message.as_bytes()[..length]);
+}
+
+#[cfg(feature = "desktop")]
+fn execute_desktop_command(input: &str, output: &mut [u8; 96]) {
+    output.fill(0);
+    let Ok(line) = parse(input) else {
+        return;
+    };
+    let mut length = 0_usize;
+    let message = match line.command().unwrap_or("") {
+        "help" => Some("help echo clear ls pwd whoami uname version"),
+        "ls" => Some("boot/  system/  apps/  users/  tmp/  (virtual)"),
+        "pwd" => Some("/"),
+        "whoami" => Some("user"),
+        "uname" => Some("KolibriX x86_64 native-rust"),
+        "version" => Some("KolibriX 0.1.0 desktop"),
+        "clear" => Some(""),
+        "echo" => {
+            for index in 0..line.argument_count() {
+                if index > 0 && length < output.len() {
+                    output[length] = b' ';
+                    length += 1;
+                }
+                if let Some(argument) = line.argument(index) {
+                    let count = argument.len().min(output.len().saturating_sub(length));
+                    output[length..length + count].copy_from_slice(&argument.as_bytes()[..count]);
+                    length += count;
+                }
+            }
+            None
+        }
+        _ => Some("command not found (type help)"),
+    };
+    if let Some(message) = message {
+        let count = message.len().min(output.len());
+        output[..count].copy_from_slice(&message.as_bytes()[..count]);
+    }
+}
+
+#[cfg(feature = "desktop")]
 fn run_desktop_loop() -> ! {
     let mut menu_open = false;
     let mut active_app = 0_u8;
     let mut browser_page = 0_u8;
+    let mut explorer_folder = 0_u8;
+    let mut terminal_input = [0_u8; 64];
+    let mut terminal_input_len = 0_usize;
+    let mut terminal_output = [0_u8; 96];
+    set_terminal_output(&mut terminal_output, "TYPE HELP TO LIST COMMANDS");
     serial_write("Desktop keyboard: PS/2 polling enabled; SPACE opens launcher.\n");
     loop {
         if let Some(scancode) = read_keyboard_scancode() {
             if scancode & 0x80 != 0 {
                 continue;
             }
-            match scancode {
-                0x01 => {
-                    active_app = 0;
-                    menu_open = false;
-                    serial_write("Desktop input: closed active window\\n");
-                }
-                0x39 | 0x1C => {
-                    if active_app != 0 {
-                        active_app = 0;
-                    } else {
-                        menu_open = !menu_open;
+
+            if active_app == 2 {
+                match scancode {
+                    0x1C => {
+                        if let Ok(command) = core::str::from_utf8(&terminal_input[..terminal_input_len]) {
+                            execute_desktop_command(command, &mut terminal_output);
+                        }
+                        terminal_input.fill(0);
+                        terminal_input_len = 0;
                     }
-                    serial_write("Desktop input: launcher toggled\\n");
+                    0x0E => {
+                        if terminal_input_len > 0 {
+                            terminal_input_len -= 1;
+                            terminal_input[terminal_input_len] = 0;
+                        }
+                    }
+                    _ => {
+                        if let Some(byte) = keyboard_ascii(scancode) {
+                            if terminal_input_len < terminal_input.len() {
+                                terminal_input[terminal_input_len] = byte;
+                                terminal_input_len += 1;
+                            }
+                        }
+                    }
                 }
-                0x21 => {
-                    active_app = 1;
-                    menu_open = false;
-                    serial_write("Desktop input: files opened\\n");
+            } else {
+                match scancode {
+                    0x01 => {
+                        active_app = 0;
+                        menu_open = false;
+                        serial_write("Desktop input: closed active window\n");
+                    }
+                    0x39 | 0x1C => {
+                        if active_app != 0 {
+                            active_app = 0;
+                        } else {
+                            menu_open = !menu_open;
+                        }
+                        serial_write("Desktop input: launcher toggled\n");
+                    }
+                    0x21 => {
+                        active_app = 1;
+                        explorer_folder = 0;
+                        menu_open = false;
+                        serial_write("Desktop input: file explorer opened\n");
+                    }
+                    0x14 => {
+                        active_app = 2;
+                        terminal_input.fill(0);
+                        terminal_input_len = 0;
+                        menu_open = false;
+                        serial_write("Desktop input: native CLI opened\n");
+                    }
+                    0x1F => {
+                        active_app = 3;
+                        menu_open = false;
+                        serial_write("Desktop input: settings opened\n");
+                    }
+                    0x30 => {
+                        active_app = 4;
+                        browser_page = 0;
+                        menu_open = false;
+                        serial_write("Desktop input: browser opened\n");
+                    }
+                    0x02..=0x06 if active_app == 1 => {
+                        explorer_folder = scancode - 0x01;
+                    }
+                    0x0E if active_app == 1 => {
+                        explorer_folder = 0;
+                    }
+                    0x02..=0x05 if active_app == 4 => {
+                        browser_page = scancode - 0x02;
+                        serial_write("Browser: offline page changed\n");
+                    }
+                    _ => {}
                 }
-                0x14 => {
-                    active_app = 2;
-                    menu_open = false;
-                    serial_write("Desktop input: terminal opened\\n");
-                }
-                0x1F => {
-                    active_app = 3;
-                    menu_open = false;
-                    serial_write("Desktop input: settings opened\\n");
-                }
-                0x30 => {
-                    active_app = 4;
-                    browser_page = 0;
-                    menu_open = false;
-                    serial_write("Desktop input: browser opened\\n");
-                }
-                0x02..=0x05 if active_app == 4 => {
-                    browser_page = scancode - 0x02;
-                    serial_write("Browser: offline page changed\\n");
-                }
-                _ => {}
             }
-            render_desktop(menu_open, active_app, browser_page);
+
+            let input = core::str::from_utf8(&terminal_input[..terminal_input_len]).unwrap_or("");
+            let output = core::str::from_utf8(&terminal_output)
+                .unwrap_or("")
+                .trim_end_matches('\0');
+            render_desktop(menu_open, active_app, browser_page, explorer_folder, input, output);
         }
         core::hint::spin_loop();
     }
