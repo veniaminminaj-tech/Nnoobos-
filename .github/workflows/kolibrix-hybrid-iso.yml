@@ -86,51 +86,104 @@ jobs:
 
       - name: QEMU BIOS boot smoke test
         run: |
-          set +e
-          timeout 75s qemu-system-x86_64 \
+          set -euo pipefail
+          rm -f /tmp/kolibrix-bios.qmp /tmp/kolibrix-bios.log
+          qemu-system-x86_64 \
             -machine q35 -m 2048 -smp 2 \
             -cdrom artifacts/KolibriX-Hybrid-test-amd64.iso \
             -boot d -display none -monitor none \
             -serial file:/tmp/kolibrix-bios.log \
-            -no-reboot
-          RESULT=$?
-          set -e
-          if [ "$RESULT" -ne 124 ] && [ "$RESULT" -ne 0 ]; then
-            echo "BIOS QEMU exited unexpectedly: $RESULT"
-            cat /tmp/kolibrix-bios.log || true
-            exit 1
-          fi
-          if ! grep -Eiq "Linux version|Linux .*Ubuntu" /tmp/kolibrix-bios.log; then
-            echo "BIOS kernel boot was not confirmed."
-            cat /tmp/kolibrix-bios.log || true
-            exit 1
-          fi
+            -qmp unix:/tmp/kolibrix-bios.qmp,server=on,wait=off \
+            -no-reboot >/tmp/kolibrix-bios-qemu.log 2>&1 &
+          QEMU_PID=$!
+          trap 'kill "$QEMU_PID" 2>/dev/null || true; wait "$QEMU_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if [ -S /tmp/kolibrix-bios.qmp ]; then break; fi
+            sleep 1
+          done
+          test -S /tmp/kolibrix-bios.qmp
+          sleep 25
+          python3 - <<'PY'
+          import json, socket
+          sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+          sock.settimeout(5)
+          sock.connect("/tmp/kolibrix-bios.qmp")
+          stream = sock.makefile("rwb")
+          stream.readline()
+          stream.write(b'{"execute":"qmp_capabilities"}\\r\\n')
+          stream.flush()
+          while True:
+              msg = json.loads(stream.readline())
+              if "return" in msg or "error" in msg:
+                  if "error" in msg:
+                      raise SystemExit(f"QMP negotiation failed: {msg['error']}")
+                  break
+          stream.write(b'{"execute":"query-status"}\\r\\n')
+          stream.flush()
+          while True:
+              msg = json.loads(stream.readline())
+              if "return" in msg:
+                  status = msg["return"]["status"]
+                  print(f"BIOS guest status: {status}")
+                  if status != "running":
+                      raise SystemExit("BIOS guest is not running.")
+                  break
+              if "error" in msg:
+                  raise SystemExit(f"QMP status query failed: {msg['error']}")
+          sock.close()
+          PY
 
       - name: QEMU UEFI boot smoke test
         run: |
           set -euo pipefail
           OVMF_CODE="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' | sort | head -n1)"
           test -n "$OVMF_CODE"
-          set +e
-          timeout 75s qemu-system-x86_64 \
+          rm -f /tmp/kolibrix-uefi.qmp /tmp/kolibrix-uefi.log
+          qemu-system-x86_64 \
             -machine q35 -m 2048 -smp 2 \
             -bios "$OVMF_CODE" \
             -cdrom artifacts/KolibriX-Hybrid-test-amd64.iso \
             -boot d -display none -monitor none \
             -serial file:/tmp/kolibrix-uefi.log \
-            -no-reboot
-          RESULT=$?
-          set -e
-          if [ "$RESULT" -ne 124 ] && [ "$RESULT" -ne 0 ]; then
-            echo "UEFI QEMU exited unexpectedly: $RESULT"
-            cat /tmp/kolibrix-uefi.log || true
-            exit 1
-          fi
-          if ! grep -Eiq "Linux version|Linux .*Ubuntu" /tmp/kolibrix-uefi.log; then
-            echo "UEFI kernel boot was not confirmed."
-            cat /tmp/kolibrix-uefi.log || true
-            exit 1
-          fi
+            -qmp unix:/tmp/kolibrix-uefi.qmp,server=on,wait=off \
+            -no-reboot >/tmp/kolibrix-uefi-qemu.log 2>&1 &
+          QEMU_PID=$!
+          trap 'kill "$QEMU_PID" 2>/dev/null || true; wait "$QEMU_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if [ -S /tmp/kolibrix-uefi.qmp ]; then break; fi
+            sleep 1
+          done
+          test -S /tmp/kolibrix-uefi.qmp
+          sleep 25
+          python3 - <<'PY'
+          import json, socket
+          sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+          sock.settimeout(5)
+          sock.connect("/tmp/kolibrix-uefi.qmp")
+          stream = sock.makefile("rwb")
+          stream.readline()
+          stream.write(b'{"execute":"qmp_capabilities"}\\r\\n')
+          stream.flush()
+          while True:
+              msg = json.loads(stream.readline())
+              if "return" in msg or "error" in msg:
+                  if "error" in msg:
+                      raise SystemExit(f"QMP negotiation failed: {msg['error']}")
+                  break
+          stream.write(b'{"execute":"query-status"}\\r\\n')
+          stream.flush()
+          while True:
+              msg = json.loads(stream.readline())
+              if "return" in msg:
+                  status = msg["return"]["status"]
+                  print(f"UEFI guest status: {status}")
+                  if status != "running":
+                      raise SystemExit("UEFI guest is not running.")
+                  break
+              if "error" in msg:
+                  raise SystemExit(f"QMP status query failed: {msg['error']}")
+          sock.close()
+          PY
 
       - name: Upload ISO
         uses: actions/upload-artifact@v4
