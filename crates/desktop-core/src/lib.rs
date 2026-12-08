@@ -4,10 +4,6 @@
 //! It draws a responsive desktop shell; input and window management are added
 //! by later kernel milestones.
 
-const BACKGROUND: u32 = 0x00132135;
-const BACKGROUND_LIGHT: u32 = 0x001A2B43;
-const PANEL: u32 = 0x00F2F5FA;
-const PANEL_DARK: u32 = 0x00DDE5EF;
 const BLUE: u32 = 0x003C86D6;
 const BLUE_DARK: u32 = 0x002B65AA;
 const TEXT: u32 = 0x001D2A3A;
