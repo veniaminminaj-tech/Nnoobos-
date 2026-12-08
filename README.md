@@ -4,19 +4,30 @@ KolibriX is a native, Rust-led x86_64 operating system inspired by KolibriOS.
 Its primary goal is a compact native system, not a Linux distribution with a
 customized desktop.
 
-## Editions
+## Editions and installation model
 
-- **KolibriX Nano** — target image budget: 100 MB.
-- **KolibriX Desktop** — target image budget: at most 1 GB, using a native GUI.
+- **KolibriX CLI (Nano)** — a live, portable command-line edition. Boot it
+  from a USB drive or other bootable media and use it without installing it
+  onto the PC's SSD/HDD. Target image budget: 100 MB.
+- **KolibriX Desktop** — a graphical edition distributed with a dedicated
+  installer. It is installed onto an SSD/HDD; it is not the no-install live
+  edition. Target image budget: at most 1 GB.
 
 These are engineering targets, not current artifact-size claims. CI must
-measure and enforce the budgets.
+measure and enforce the budgets. The CLI live image and Desktop installer are
+separate deliverables.
+
+The Desktop installer must let the user choose the target disk and review the
+planned changes. It must not format, repartition, or overwrite a disk until
+the user explicitly confirms the exact operation. Windows and existing data
+must not be silently removed. BIOS and UEFI boot support will be tested
+separately.
 
 ## Development tracks
 
 - kolibrix-rust — native Rust kernel and system.
 - kolibrix-hybrid — separate Lubuntu/Ubuntu-based experiment, retained for
-  reference; it is not the base of Nano or Native Desktop.
+  reference; it is not the base of CLI or Desktop.
 - kolibrix-dev — original KolibriOS/FASM prototype.
 
 ## Lubuntu command-line reference
@@ -28,7 +39,7 @@ root filesystem, APT/dpkg, systemd, Linux kernel, LXQt, Plank or Picom.
 
 Linux executables cannot run directly on a native Rust kernel without Linux
 system-call compatibility. Such compatibility is optional future work and is
-not required by Nano.
+not required by the CLI edition.
 
 ## Current Rust milestone
 
@@ -39,8 +50,8 @@ not required by Nano.
 - An allocation-free native shell command parser (kolibrix-shell-core).
 
 The shell parser is not yet an interactive terminal and does not execute
-commands. Keyboard input, VFS, command implementations, processes and the
-native GUI remain future milestones.
+commands. Keyboard input, VFS, command implementations, processes, the native
+GUI and the Desktop installer remain future milestones.
 
 ## Build locally
 
@@ -61,10 +72,11 @@ not proof of a successful boot.
 1. Stable BIOS/UEFI boot and serial/framebuffer diagnostics.
 2. Physical memory manager, interrupts and timer.
 3. Keyboard, pointer and storage drivers.
-4. VFS and native command-line interface.
+4. VFS and native live command-line interface.
 5. Scheduler, processes and system calls.
-6. Native graphical desktop for the 1 GB edition.
-7. Optional isolated MENUET01/KEX and Linux compatibility layers.
+6. Native graphical desktop for the installable Desktop edition.
+7. Safe Desktop installer with disk selection and explicit confirmation.
+8. Optional isolated MENUET01/KEX and Linux compatibility layers.
 
 ## Architecture
 
