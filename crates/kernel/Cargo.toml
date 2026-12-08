@@ -14,6 +14,7 @@ bench = false
 
 [dependencies]
 limine = "0.6.5"
+kolibrix-shell-core = { path = "../shell-core" }
 
 [lints]
 workspace = true
