@@ -55,11 +55,16 @@ dependency of the CLI edition.
 
 ## Current Desktop milestone
 
-The workspace now includes `kolibrix-desktop-core`, a no_std, allocation-free
-framebuffer renderer. The kernel's optional `desktop` feature invokes it and
-draws a first static shell: top system bar, desktop shortcuts, welcome window,
-navigation rail, feature tiles and bottom taskbar. The Rust workspace tests
-cover valid framebuffer dimensions, stride handling and invalid buffers.
+The workspace includes `kolibrix-desktop-core`, a no_std, allocation-free
+framebuffer renderer. The current shell uses a macOS-inspired visual language:
+layered blue wallpaper, light top menu bar, traffic-light window controls,
+desktop shortcuts, a centered Dock, a welcome panel and launcher overlays. The
+layout has a compact mode for smaller framebuffers. This is an original
+KolibriX design, not a copy of macOS assets or branding. The Limine config now
+uses `timeout: 0` so the default entry boots immediately instead of waiting
+three seconds at the boot menu; quiet/terse settings suppress bootloader noise.
+This removes the menu delay but does not yet establish a measured full-system
+boot-time improvement.
 
 The CI workflow builds a separate Desktop kernel and ISO, boots it in QEMU,
 and requires both `KOLIBRIX_DESKTOP_READY` and `KOLIBRIX_BOOT_OK` markers.
