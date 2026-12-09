@@ -253,7 +253,7 @@ pub fn draw_desktop_with_theme(
     }
 
     // Windows-style full-width taskbar with macOS-like icon magnification.
-    draw_taskbar(&mut canvas, None);
+    draw_taskbar(&mut canvas, None, theme);
 
     true
 }
@@ -261,30 +261,36 @@ pub fn draw_desktop_with_theme(
 /// Redraw the bottom taskbar with macOS-style magnification around the pointer.
 /// Call this after draw_desktop whenever the mouse moves over the taskbar.
 pub fn draw_taskbar_with_hover(pixels: &mut [u32], width: usize, height: usize, stride: usize, pointer_x: usize) -> bool {
-    if !valid_buffer(pixels.len(), width, height, stride) {
-        return false;
-    }
+    draw_taskbar_with_hover_and_theme(pixels, width, height, stride, pointer_x, &BUILTIN_THEME)
+}
+
+/// Redraw the taskbar using the selected asset theme.
+pub fn draw_taskbar_with_hover_and_theme(
+    pixels: &mut [u32], width: usize, height: usize, stride: usize,
+    pointer_x: usize, theme: &Theme,
+) -> bool {
+    if !valid_buffer(pixels.len(), width, height, stride) { return false; }
     let mut canvas = Canvas { pixels, width, height, stride };
-    draw_taskbar(&mut canvas, Some(pointer_x));
+    draw_taskbar(&mut canvas, Some(pointer_x), theme);
     true
 }
 
-fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>) {
+fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>, theme: &Theme) {
     let width = canvas.width;
     let height = canvas.height;
     let bar_height = 66.min(height);
     let bar_y = height - bar_height;
 
     // Windows-style full-width taskbar with a light acrylic-like surface.
-    canvas.rect(0, bar_y, width, bar_height, 0x0010192B);
-    canvas.rect(0, bar_y, width, 1, 0x004A617E);
-    canvas.rect(0, bar_y + 1, width, 1, 0x00263850);
+    canvas.rect(0, bar_y, width, bar_height, theme.taskbar);
+    canvas.rect(0, bar_y, width, 1, theme.taskbar_border);
+    canvas.rect(0, bar_y + 1, width, 1, theme.system_bar_border);
 
     // Start button and compact search field stay on the left, like Windows.
     let start_x = 20;
     let start_y = bar_y + 15;
     canvas.round_rect(12, bar_y + 8, 42, 48, 12, 0x00263850);
-    canvas.rect(start_x, start_y, 8, 8, 0x008FD5FF);
+    canvas.rect(start_x, start_y, 8, 8, theme.accent_secondary);
     canvas.rect(start_x + 10, start_y, 8, 8, 0x008FD5FF);
     canvas.rect(start_x, start_y + 10, 8, 8, 0x008FD5FF);
     canvas.rect(start_x + 10, start_y + 10, 8, 8, 0x008FD5FF);
@@ -292,10 +298,10 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>) {
     canvas.circle(82, bar_y + 31, 5, 0x008A9AAD);
     canvas.circle(82, bar_y + 31, 3, 0x00263850);
     canvas.rect(86, bar_y + 35, 2, 5, 0x008A9AAD);
-    canvas.text(100, bar_y + 30, "SEARCH APPS", 1, 0x00B9C8DA);
+    canvas.text(100, bar_y + 30, "SEARCH APPS", 1, theme.muted_text);
 
     // Centered pinned apps use macOS-style magnification near the pointer.
-    let colors = [BLUE, GREEN, ORANGE, 0x008B78D1, 0x00D66C91];
+    let colors = [theme.accent, theme.success, theme.warning, theme.accent_secondary, theme.selection];
     let spacing = 58_usize;
     let group_width = spacing * (colors.len() - 1);
     let first_center = width.saturating_sub(group_width) / 2;
@@ -316,7 +322,7 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>) {
         canvas.round_rect(x + inset, y + inset, size - inset * 2, size - inset * 2, 4, WHITE);
         canvas.rect(x + size / 3, y + size / 2, size / 3, 2, *color);
         // Running-app indicator.
-        canvas.round_rect(center_x.saturating_sub(3), bar_y + bar_height - 7, 6, 2, 1, BLUE_DARK);
+        canvas.round_rect(center_x.saturating_sub(3), bar_y + bar_height - 7, 6, 2, 1, theme.accent);
     }
 
     // Windows-like notification area on the right.
