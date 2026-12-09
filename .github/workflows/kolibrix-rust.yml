@@ -348,21 +348,15 @@ jobs:
                   raise TimeoutError("QEMU monitor socket did not become available")
 
               time.sleep(0.2)
-              monitor.sendall(b"sendkey spc\n")
-              time.sleep(0.5)
-              monitor.sendall(b"sendkey f\n")
-              time.sleep(0.5)
-              monitor.sendall(b"sendkey esc\n")
-              time.sleep(0.5)
-
+              # The desktop is intentionally mouse-first. Do not use keyboard
+              # shortcuts to launch apps in this smoke test.
               output = serial_log.read_text(errors="replace")
               print(output)
               required = [
                   "KOLIBRIX_DESKTOP_READY",
                   "KOLIBRIX_BOOT_OK",
-                  "Desktop input: launcher toggled",
-                  "Desktop input: files opened",
-                  "Desktop input: closed active window",
+                  "Framebuffer: Full HD 1920x1080x32 or higher",
+                  "Desktop input: PS/2 mouse polling enabled",
               ]
               missing = [item for item in required if item not in output]
               if missing:
