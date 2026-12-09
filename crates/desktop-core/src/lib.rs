@@ -136,8 +136,8 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
 
     // Layered blue-violet wallpaper, drawn without allocation or image decoding.
     let bands = [
-        0x003B6D9A, 0x00345F91, 0x002D5489, 0x00274980,
-        0x00243F73, 0x00213668, 0x001D305D, 0x001A2B53,
+        0x000B1428, 0x00101D37, 0x00122240, 0x00152A4A,
+        0x00172E50, 0x00162948, 0x00101B33, 0x000B1428,
     ];
     for (index, color) in bands.iter().enumerate() {
         let y = index * height / bands.len();
@@ -145,17 +145,20 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
         canvas.rect(0, y, width, next.saturating_sub(y), *color);
     }
     // Soft geometric light forms in the wallpaper.
-    canvas.circle(width.saturating_mul(3) / 4, height / 3, height.min(width) / 3, 0x00305283);
-    canvas.circle(width.saturating_mul(3) / 4 + 18, height / 3 + 12, height.min(width) / 4, 0x00365C8E);
+    canvas.circle(width.saturating_mul(3) / 4, height / 3, height.min(width) / 3, 0x001B4160);
+    canvas.circle(width.saturating_mul(3) / 4 + 18, height / 3 + 12, height.min(width) / 4, 0x001D5361);
 
-    // macOS-like menu bar.
-    canvas.rect(0, 0, width, 30, 0x00E8EEF5);
-    canvas.circle(18, 10, 5, 0x00F26A63);
-    canvas.circle(34, 10, 5, 0x00F5C451);
-    canvas.circle(50, 10, 5, 0x0057C66B);
-    canvas.text(70, 12, "KOLIBRIX", 1, 0x001B2A3A);
-    canvas.text(148, 12, "FILE  EDIT  VIEW  GO  WINDOW", 1, 0x0038495B);
-    canvas.text(width.saturating_sub(112), 12, "DESKTOP", 1, 0x0038495B);
+    // KolibriX dark system bar.
+    canvas.rect(0, 0, width, 42, 0x0010192B);
+    canvas.rect(0, 41, width, 1, 0x00344A67);
+    canvas.round_rect(18, 9, 25, 25, 7, 0x003B82D6);
+    canvas.rect(24, 15, 6, 6, WHITE);
+    canvas.rect(32, 15, 6, 6, WHITE);
+    canvas.rect(24, 23, 6, 6, WHITE);
+    canvas.rect(32, 23, 6, 6, WHITE);
+    canvas.text(54, 18, "KOLIBRIX", 1, WHITE);
+    canvas.text(142, 18, "DESKTOP   FILES   VIEW   HELP", 1, 0x00B9C8DA);
+    canvas.text(width.saturating_sub(150), 18, "WORKSPACE  1", 1, 0x00B9C8DA);
 
     // Desktop shortcuts aligned along the left edge.
     let icon_x = 28;
@@ -246,23 +249,24 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>) {
     let bar_y = height - bar_height;
 
     // Windows-style full-width taskbar with a light acrylic-like surface.
-    canvas.rect(0, bar_y, width, bar_height, 0x00E8EDF4);
-    canvas.rect(0, bar_y, width, 1, 0x00FFFFFF);
-    canvas.rect(0, bar_y + 1, width, 1, 0x00D1DAE5);
+    canvas.rect(0, bar_y, width, bar_height, 0x0010192B);
+    canvas.rect(0, bar_y, width, 1, 0x004A617E);
+    canvas.rect(0, bar_y + 1, width, 1, 0x00263850);
 
     // Start button and compact search field stay on the left, like Windows.
     let blue = 0x003B82D6;
     let start_x = 20;
-    let start_y = bar_y + 24;
-    canvas.rect(start_x, start_y, 8, 8, blue);
-    canvas.rect(start_x + 10, start_y, 8, 8, blue);
-    canvas.rect(start_x, start_y + 10, 8, 8, blue);
-    canvas.rect(start_x + 10, start_y + 10, 8, 8, blue);
-    canvas.round_rect(52, bar_y + 17, 142, 32, 15, 0x00DCE4EE);
-    canvas.circle(68, bar_y + 31, 5, MUTED);
-    canvas.circle(68, bar_y + 31, 3, 0x00DCE4EE);
-    canvas.rect(72, bar_y + 35, 2, 5, MUTED);
-    canvas.text(84, bar_y + 30, "SEARCH", 1, MUTED);
+    let start_y = bar_y + 15;
+    canvas.round_rect(12, bar_y + 8, 42, 48, 12, 0x00263850);
+    canvas.rect(start_x, start_y, 8, 8, 0x008FD5FF);
+    canvas.rect(start_x + 10, start_y, 8, 8, 0x008FD5FF);
+    canvas.rect(start_x, start_y + 10, 8, 8, 0x008FD5FF);
+    canvas.rect(start_x + 10, start_y + 10, 8, 8, 0x008FD5FF);
+    canvas.round_rect(64, bar_y + 17, 174, 32, 10, 0x00263850);
+    canvas.circle(82, bar_y + 31, 5, 0x008A9AAD);
+    canvas.circle(82, bar_y + 31, 3, 0x00263850);
+    canvas.rect(86, bar_y + 35, 2, 5, 0x008A9AAD);
+    canvas.text(100, bar_y + 30, "SEARCH APPS", 1, 0x00B9C8DA);
 
     // Centered pinned apps use macOS-style magnification near the pointer.
     let colors = [BLUE, GREEN, ORANGE, 0x008B78D1, 0x00D66C91];
@@ -290,10 +294,10 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>) {
     }
 
     // Windows-like notification area on the right.
-    canvas.circle(width.saturating_sub(78), bar_y + 31, 4, MUTED);
-    canvas.circle(width.saturating_sub(64), bar_y + 31, 4, MUTED);
-    canvas.rect(width.saturating_sub(49), bar_y + 26, 3, 10, MUTED);
-    canvas.text(width.saturating_sub(36), bar_y + 28, "KX", 1, TEXT);
+    canvas.circle(width.saturating_sub(90), bar_y + 31, 4, 0x0057C99A);
+    canvas.circle(width.saturating_sub(72), bar_y + 31, 4, 0x008A9AAD);
+    canvas.rect(width.saturating_sub(54), bar_y + 26, 3, 10, 0x008A9AAD);
+    canvas.text(width.saturating_sub(38), bar_y + 28, "KX", 1, WHITE);
 }
 
 fn valid_buffer(pixels_len: usize, width: usize, height: usize, stride: usize) -> bool {
