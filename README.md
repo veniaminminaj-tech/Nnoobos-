@@ -1,93 +1,56 @@
 # KolibriX
 
-KolibriX is a native, Rust-led x86_64 operating system inspired by KolibriOS.
-Its primary goal is a compact native system, not a Linux distribution with a
-customized desktop.
+KolibriX is an independent, native operating system project inspired by KolibriOS.
+It is **not a Linux distribution**: the target system uses its own Rust kernel,
+native drivers, storage stack, desktop, terminal and application runtime.
 
-## Editions and installation model
+## Editions and architecture
 
-- **KolibriX CLI (Nano)** — a live, portable command-line edition. Boot it
-  from a USB drive or other bootable media and use it without installing it
-  onto the PC's SSD/HDD. Target image budget: 100 MB.
-- **KolibriX Desktop** — a graphical edition distributed with a dedicated
-  installer. It is installed onto an SSD/HDD; it is not the no-install live
-  edition. Target image budget: at most 1 GB.
+- **KolibriX CLI (Nano)** — planned portable USB edition.
+- **KolibriX Desktop** — native graphical edition with a dedicated installer.
+- **Native kernel** — currently boots as an x86_64 `no_std` Rust kernel through
+  Limine. A separate i686/32-bit x86 port is an engineering target, not yet a
+  completed or boot-tested build.
 
-These are engineering targets, not current artifact-size claims. CI must
-measure and enforce the budgets. The CLI live image and Desktop installer are
-separate deliverables.
+These are development targets, not claims that every planned feature is ready.
+The native kernel, desktop, drivers and storage are developed in this repository.
+No Debian/Ubuntu root filesystem or Linux kernel is used as the base.
 
-The Desktop installer must let the user choose the target disk and review the
-planned changes. It must not format, repartition, or overwrite a disk until
-the user explicitly confirms the exact operation. Windows and existing data
-must not be silently removed. BIOS and UEFI boot support will be tested
-separately.
+## USB boot and persistence
 
-## KolibriX USB (32-bit x86)
-
-A separate **KolibriX USB** live edition is being developed for i686/PAE
-computers. It uses a Debian-based 32-bit live system, boots from removable
-media, and is configured for LUKS-encrypted persistence so files and live
-system changes can survive restarts. Its BIOS ISO build and QEMU smoke test
-run in the **KolibriX USB 32-bit** GitHub Actions workflow. This is separate
-from the native Rust x86_64 kernel track; see [usb-live32/README.md](usb-live32/README.md)
-for the current target and limitations.
-
-## Development tracks
-
-- kolibrix-rust — native Rust kernel and system.
-- kolibrix-hybrid — separate Lubuntu/Ubuntu-based experiment, retained for
-  reference; it is not the base of CLI or Desktop.
-- kolibrix-dev — original KolibriOS/FASM prototype.
-
-## Lubuntu command-line reference
-
-Only the command-line experience is used as a reference: familiar terminal
-workflow, shell conventions and command names. KolibriX will implement native
-commands and a native shell. It does not bundle the Lubuntu desktop, Ubuntu
-root filesystem, APT/dpkg, systemd, Linux kernel, LXQt, Plank or Picom.
-
-Linux executables cannot run directly on a native Rust kernel without Linux
-system-call compatibility. Such compatibility is optional future work and is
-not required by the CLI edition.
+The goal is a native BIOS/USB boot path with persistent user data. The current
+native kernel does not yet contain a complete USB mass-storage driver, disk
+partition parser, filesystem, or encrypted persistence implementation. Those
+must be built and tested as native KolibriX components before an encrypted
+persistent USB image can be called ready. No disk is formatted or changed by
+the current prototype.
 
 ## Current Rust milestone
 
-- A no_std x86_64 kernel using the Limine boot protocol.
+- A `no_std` x86_64 kernel using the Limine boot protocol.
 - COM1 serial diagnostics and a Limine memory-map request.
 - A higher-half kernel linker script.
-- An allocation-free native shell command parser (kolibrix-shell-core).
-- A separate `desktop` kernel feature backed by `kolibrix-desktop-core`, which draws a macOS-inspired native framebuffer shell with a top menu bar, traffic-light window controls, desktop shortcuts and a centered Dock.
-- Limine autoboot is configured with a zero-second timeout, so the default entry starts without the previous three-second menu delay; quiet/terse boot settings reduce boot-screen noise.
+- An allocation-free native shell command parser (`kolibrix-shell-core`).
+- A separate `desktop` kernel feature backed by
+  `kolibrix-desktop-core`, drawing a macOS-inspired framebuffer shell.
+- PS/2 mouse polling and clickable desktop controls.
+- Offline Browser pages and virtual File Explorer folders; real networking
+  and persistent file access are not implemented yet.
+- Native visual resources are stored in `assets/`; see
+  [assets/README.md](assets/README.md) for current runtime limitations.
 
-The CLI kernel has an initial interactive serial console with help, clear,
-echo, uname and version. It is a bring-up console, not yet a normal keyboard-
-driven PC terminal. The Desktop boot entry requests a 1920×1080×32 framebuffer,
-and the native Desktop renderer requires at least Full HD (1920×1080). A VM or
-display that cannot provide this mode falls back instead of starting the
-graphical shell. The desktop supports PS/2 mouse polling; click desktop icons,
-Start, or pinned taskbar apps to launch programs, and click the red window
-control to close an app. Keyboard input is currently used only to type inside
-KX CLI. The Browser contains offline Home, About, Help and Network Status
-pages; Ethernet/Wi-Fi drivers, TCP/IP, DNS, HTTP and HTTPS are not implemented,
-so public websites cannot be opened yet. File Explorer opens virtual root
-folders (BOOT, SYSTEM, APPS, USERS and TMP); folder navigation is available,
-but real file access awaits VFS and storage drivers. KX CLI provides help,
-echo, clear, ls, pwd, whoami, uname and version commands; ls currently reports
-virtual folders only. VFS, storage drivers and the installer are not
-implemented yet.
+The CLI console currently supports help, clear, echo, uname and version over
+serial. The desktop renderer currently draws its wallpaper and icons with
+framebuffer primitives; JPEG wallpaper/icon decoding and native cursor loading
+are not wired into the renderer yet.
 
-### VirtualBox test settings
+## VirtualBox test settings
 
 - Create an x86_64 VM and attach the **KolibriX Desktop ISO**.
 - Set RAM to at least 2 GB and video memory to 128 MB.
-- In **Display**, try the **VBoxSVGA** graphics controller; 3D acceleration
-  is not required for the current 2D framebuffer desktop.
-- Keep the VM display scale at 100%. The Limine desktop boot entry requests
-  1920×1080×32; the virtual graphics adapter must expose that mode.
-- If the Full HD framebuffer is unavailable, the kernel prints a diagnostic
-  and does not launch the graphical desktop. This is intentional rather than
-  silently stretching a smaller framebuffer.
+- Try the **VBoxSVGA** graphics controller; 3D acceleration is not required.
+- The current desktop boot entry requests 1920×1080×32. A lower-resolution
+  responsive renderer is still needed for older hardware.
 
 ## Build locally
 
@@ -105,17 +68,18 @@ not proof of a successful boot.
 
 ## Roadmap
 
-1. Stable BIOS/UEFI boot and serial/framebuffer diagnostics.
-2. Physical memory manager, interrupts and timer.
-3. Keyboard, pointer and storage drivers.
-4. Interactive keyboard-driven desktop, window manager and native terminal.
+1. Complete the native 32-bit x86/i686 boot path and QEMU smoke test.
+2. Physical memory manager, interrupts and timer for the selected target.
+3. Keyboard, pointer and USB/storage drivers.
+4. Native image decoding, cursor support and interactive desktop input.
 5. VFS, filesystem commands, scheduler and processes.
-6. Storage stack and safe Desktop installer with disk selection and explicit confirmation.
-7. Optional isolated MENUET01/KEX and Linux compatibility layers.
+6. Native encrypted persistence with explicit passphrase handling.
+7. Safe Desktop installer with disk selection and explicit confirmation.
+8. Optional isolated MENUET01/KEX compatibility layer.
 
 ## Architecture
 
-See docs/KOLIBRIX-NATIVE-ARCHITECTURE.md.
+See `docs/KOLIBRIX-NATIVE-ARCHITECTURE.md`.
 
 ## Upstream and licensing
 

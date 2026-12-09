@@ -1,0 +1,36 @@
+# KolibriX default desktop theme.
+# This file is the source of truth for the first-boot appearance.
+# Colors use 0x00RRGGBB (RGBX framebuffer format).
+
+[meta]
+id = "kolibrix-aurora"
+name = "KolibriX Aurora"
+version = 1
+
+[wallpaper]
+top = 0x000B1428
+upper = 0x00101D37
+middle = 0x00152A4A
+lower = 0x000B1428
+glow = 0x001B4160
+glow_secondary = 0x001D5361
+
+[desktop]
+system_bar = 0x0010192B
+system_bar_border = 0x00344A67
+taskbar = 0x0010192B
+taskbar_border = 0x004A617E
+accent = 0x003B82D6
+accent_secondary = 0x008FD5FF
+text = 0x00F1F5FB
+muted_text = 0x00B9C8DA
+panel = 0x00F4F6FA
+panel_header = 0x00E4E9F0
+panel_sidebar = 0x00E9EDF3
+selection = 0x00D6E5F8
+success = 0x0045B98B
+warning = 0x00E7A64B
+
+[assets]
+wallpaper = "assets/wallpapers/kolibrix-aurora.jpg"
+cursor_archive = "assets/cursors/petal-aurora-cursor-set.zip"
