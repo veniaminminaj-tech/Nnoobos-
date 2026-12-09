@@ -282,7 +282,10 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
     let pixels = framebuffer.address() as *mut u32;
     // Limine provides a mapped framebuffer region whose size is pitch * height.
     let buffer = unsafe { core::slice::from_raw_parts_mut(pixels, pixel_count) };
-    if !kolibrix_desktop_core::draw_desktop_with_theme(buffer, width, height, stride, &ASSET_THEME) {
+    let wallpaper = include_bytes!(concat!(env!("OUT_DIR"), "/wallpaper.rgb565"));
+    if !kolibrix_desktop_core::draw_desktop_with_wallpaper(
+        buffer, width, height, stride, &ASSET_THEME, wallpaper, 1920, 1080,
+    ) {
         return false;
     }
     if menu_open {
