@@ -490,7 +490,7 @@ fn save_pointer_background(
             let sx = x + col;
             let sy = y + row;
             if sx < width && sy < height {
-                saved[row * POINTER_W + col] = pixels[sy * stride + sx];
+                saved[row * POINTER_W + col] = unsafe { pixels.as_ptr().add(sy * stride + sx).read_volatile() };
             }
         }
     }
@@ -506,7 +506,7 @@ fn restore_pointer_background(
             let dx = x + col;
             let dy = y + row;
             if dx < width && dy < height {
-                pixels[dy * stride + dx] = saved[row * POINTER_W + col];
+                unsafe { pixels.as_mut_ptr().add(dy * stride + dx).write_volatile(saved[row * POINTER_W + col]); }
             }
         }
     }
@@ -528,7 +528,34 @@ fn update_pointer_only(
     // the taskbar or desktop while the pointer is moving.
     restore_pointer_background(pixels, stride, width, height, old_x, old_y, saved);
     save_pointer_background(pixels, stride, width, height, x, y, saved);
-    kolibrix_desktop_core::draw_mouse_pointer(pixels, width, height, stride, x, y);
+    // Use volatile MMIO writes for the software cursor. The framebuffer is
+    // device memory: ordinary slice writes may be cached/reordered by the CPU.
+    for offset in 0..POINTER_H {
+        let py = y.saturating_add(offset);
+        if py >= height { continue; }
+        let left = x;
+        let diagonal = x.saturating_add(offset / 2);
+        if left < width {
+            unsafe { pixels.as_mut_ptr().add(py * stride + left).write_volatile(0x00000000); }
+        }
+        if left.saturating_add(1) < width {
+            unsafe { pixels.as_mut_ptr().add(py * stride + left + 1).write_volatile(0x00000000); }
+        }
+        if diagonal < width {
+            unsafe { pixels.as_mut_ptr().add(py * stride + diagonal).write_volatile(0x00000000); }
+        }
+        if diagonal.saturating_add(1) < width {
+            unsafe { pixels.as_mut_ptr().add(py * stride + diagonal + 1).write_volatile(0x00000000); }
+        }
+        if offset > 0 && offset < 13 {
+            if x.saturating_add(1) < width {
+                unsafe { pixels.as_mut_ptr().add(py * stride + x + 1).write_volatile(0x00FFFFFF); }
+            }
+            if diagonal.saturating_add(1) < width {
+                unsafe { pixels.as_mut_ptr().add(py * stride + diagonal + 1).write_volatile(0x00FFFFFF); }
+            }
+        }
+    }
 }
 
 #[cfg(feature = "desktop")]
@@ -570,13 +597,19 @@ fn run_desktop_loop() -> ! {
                 }
                 let dx = packet[1] as i8 as isize;
                 let dy = packet[2] as i8 as isize;
-                mouse_x = (mouse_x as isize + dx).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.width as isize - 1)).unwrap_or(799)) as usize;
-                mouse_y = (mouse_y as isize - dy).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.height as isize - 1)).unwrap_or(599)) as usize;
-                if dx != 0 || dy != 0 {
+                let old_mouse_x = mouse_x;
+                let old_mouse_y = mouse_y;
+                let max_x = FRAMEBUFFER_REQUEST.response()
+                    .and_then(|r| r.framebuffers().first().map(|f| f.width.saturating_sub(1) as isize))
+                    .unwrap_or(799);
+                let max_y = FRAMEBUFFER_REQUEST.response()
+                    .and_then(|r| r.framebuffers().first().map(|f| f.height.saturating_sub(1) as isize))
+                    .unwrap_or(599);
+                mouse_x = (mouse_x as isize + dx).clamp(0, max_x) as usize;
+                mouse_y = (mouse_y as isize - dy).clamp(0, max_y) as usize;
+                if mouse_x != old_mouse_x || mouse_y != old_mouse_y {
                     update_pointer_only(
-                        mouse_x, mouse_y,
-                        (mouse_x as isize - dx).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.width as isize - 1)).unwrap_or(799)) as usize,
-                        (mouse_y as isize + dy).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.height as isize - 1)).unwrap_or(599)) as usize,
+                        mouse_x, mouse_y, old_mouse_x, old_mouse_y,
                         &mut pointer_background,
                     );
                 }
