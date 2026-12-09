@@ -292,7 +292,12 @@ jobs:
       - name: Build KolibriX Desktop kernel
         run: |
           cargo build --release -p kolibrix-kernel --features desktop
-          mkdir -p desktop_root/boot desktop_root/EFI/BOOT
+          mkdir -p desktop_root/boot/kollibrix-assets/cursors desktop_root/EFI/BOOT
+          # Include the same visual asset repository in the Desktop ISO (not only the CLI ISO).
+          cp -a kollibrix-assets/. desktop_root/boot/kollibrix-assets/
+          if [ -f kollibrix-assets/Petal-Aurora-Cursor-Set-db83a3ca.zip ]; then
+            unzip -o kollibrix-assets/Petal-Aurora-Cursor-Set-db83a3ca.zip -d desktop_root/boot/kollibrix-assets/cursors
+          fi
           cp target/x86_64-unknown-none/release/kolibrix-kernel desktop_root/boot/kolibrix-desktop-kernel
           cp crates/kernel/limine-desktop.conf desktop_root/limine.conf
           cp limine/limine-bios.sys desktop_root/
