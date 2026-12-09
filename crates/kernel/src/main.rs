@@ -429,7 +429,7 @@ fn render_desktop_with_pointer(
 
 #[cfg(feature = "desktop")]
 fn power_off() -> ! {
-    serial_write("KolibriX: powering off.\\n");
+    serial_write("KolibriX: powering off.\n");
     // ACPI power-off ports supported by QEMU/Bochs-compatible PC firmware.
     unsafe {
         asm!("out dx, ax", in("dx") 0x0604_u16, in("ax") 0x2000_u16, options(nomem, nostack, preserves_flags));
