@@ -46,4 +46,18 @@ fn main() {
     output.push_str("};\n");
     let path = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR")).join("default_theme.rs");
     fs::write(path, output).expect("write generated asset theme");
+
+    // CI converts the source JPEG to compact RGB565 before the desktop build.
+    let wallpaper_source = PathBuf::from("../../assets/wallpapers/kolibrix-aurora.rgb565");
+    println!("cargo:rerun-if-changed={}", wallpaper_source.display());
+    let wallpaper_output = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR")).join("wallpaper.rgb565");
+    if wallpaper_source.exists() {
+        fs::copy(&wallpaper_source, &wallpaper_output).expect("copy KolibriX wallpaper");
+        println!("cargo:rustc-env=KOLIBRIX_WALLPAPER_WIDTH=1920");
+        println!("cargo:rustc-env=KOLIBRIX_WALLPAPER_HEIGHT=1080");
+    } else {
+        fs::write(&wallpaper_output, []).expect("write empty wallpaper fallback");
+        println!("cargo:rustc-env=KOLIBRIX_WALLPAPER_WIDTH=0");
+        println!("cargo:rustc-env=KOLIBRIX_WALLPAPER_HEIGHT=0");
+    }
 }
