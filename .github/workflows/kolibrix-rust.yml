@@ -92,7 +92,7 @@ jobs:
           PY
           readelf -S target/x86_64-unknown-none/release/kolibrix-kernel
       - name: Install ISO and emulator tools
-        run: sudo apt-get update && sudo apt-get install -y make xorriso qemu-system-x86 ovmf
+        run: sudo apt-get update && sudo apt-get install -y make xorriso qemu-system-x86 ovmf python3-pil
       - name: Get Limine binary release
         run: |
           git clone --depth=1 --branch=v9.x-binary https://codeberg.org/Limine/Limine.git limine
@@ -294,6 +294,19 @@ jobs:
           name: kolibrix-cli-preview
           path: kolibrix-cli-preview.iso
           if-no-files-found: error
+      - name: Prepare embedded KolibriX Aurora wallpaper
+        run: |
+          python3 - <<'PY'
+          from PIL import Image
+          image = Image.open("assets/wallpapers/kolibrix-aurora.jpg").convert("RGB").resize((1920, 1080), Image.Resampling.LANCZOS)
+          output = bytearray()
+          for red, green, blue in image.getdata():
+              value = ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)
+              output.extend(value.to_bytes(2, "little"))
+          with open("assets/wallpapers/kolibrix-aurora.rgb565", "wb") as target:
+              target.write(output)
+          print(f"Prepared RGB565 wallpaper: {len(output)} bytes")
+          PY
       - name: Build KolibriX Desktop kernel
         run: |
           cargo build --release -p kolibrix-kernel --features desktop
