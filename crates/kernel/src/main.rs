@@ -420,7 +420,7 @@ fn render_desktop_with_pointer(
     let count = match stride.checked_mul(height) { Some(v) => v, None => return false };
     let pixels = unsafe { core::slice::from_raw_parts_mut(framebuffer.address() as *mut u32, count) };
     // Windows-style taskbar with macOS dock magnification around the live mouse pointer.
-    kolibrix_desktop_core::draw_taskbar_with_hover(pixels, width, height, stride, mouse_x);
+    kolibrix_desktop_core::draw_taskbar_with_hover_and_theme(pixels, width, height, stride, mouse_x, &ASSET_THEME);
     kolibrix_desktop_core::draw_mouse_pointer(pixels, width, height, stride, mouse_x, mouse_y)
 }
 
