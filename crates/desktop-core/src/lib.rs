@@ -598,10 +598,10 @@ mod tests {
     fn draws_a_desktop_into_valid_framebuffer() {
         let mut pixels = vec![0; 1920 * 1080];
         assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
-        assert_eq!(pixels[50 * 1920 + 10], 0x003B6D9A);
+        assert_eq!(pixels[50 * 1920 + 10], 0x000B1428);
         assert!(pixels.contains(&BLUE));
         assert!(pixels.contains(&0x00F4F6FA));
-        assert!(pixels.contains(&0x00E8EDF4));
+        assert!(pixels.contains(&0x0010192B));
     }
 
     #[test]
