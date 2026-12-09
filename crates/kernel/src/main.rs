@@ -425,6 +425,17 @@ fn render_desktop_with_pointer(
 }
 
 #[cfg(feature = "desktop")]
+fn power_off() -> ! {
+    serial_write("KolibriX: powering off.\\n");
+    // ACPI power-off ports supported by QEMU/Bochs-compatible PC firmware.
+    unsafe {
+        asm!("out dx, ax", in("dx") 0x0604_u16, in("ax") 0x2000_u16, options(nomem, nostack, preserves_flags));
+        asm!("out dx, ax", in("dx") 0xB004_u16, in("ax") 0x2000_u16, options(nomem, nostack, preserves_flags));
+    }
+    halt()
+}
+
+#[cfg(feature = "desktop")]
 fn launch_from_desktop(x: usize, y: usize, width: usize, height: usize, menu_open: &mut bool, active_app: &mut u8, browser_page: &mut u8, explorer_folder: &mut u8, terminal_input: &mut [u8; 64], terminal_input_len: &mut usize) {
     let bar_y = height.saturating_sub(66);
     // Windows-style Start control.
@@ -466,6 +477,10 @@ fn launch_from_desktop(x: usize, y: usize, width: usize, height: usize, menu_ope
         let menu_y = height - 68 - menu_height;
         if x >= menu_x && x < menu_x + menu_width && y >= menu_y + 68 && y < menu_y + 68 + 5 * 36 {
             let row = (y - menu_y - 68) / 36;
+            if row == 4 {
+                *menu_open = false;
+                power_off();
+            }
             *active_app = match row { 0 => 1, 1 => 2, 2 => 3, 3 => 4, _ => 0 };
             *menu_open = false;
             if *active_app == 1 { *explorer_folder = 0; }
