@@ -298,14 +298,14 @@ jobs:
         run: |
           python3 - <<'PY'
           from PIL import Image
-          image = Image.open("assets/wallpapers/kolibrix-aurora.jpg").convert("RGB").resize((1920, 1080), Image.Resampling.LANCZOS)
+          image = Image.open("kollibrix-assets/images.jpg").convert("RGB").resize((1920, 1080), Image.Resampling.LANCZOS)
           output = bytearray()
           for red, green, blue in image.getdata():
               value = ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)
               output.extend(value.to_bytes(2, "little"))
-          with open("assets/wallpapers/kolibrix-aurora.rgb565", "wb") as target:
+          with open("crates/kernel/wallpaper.rgb565", "wb") as target:
               target.write(output)
-          print(f"Prepared RGB565 wallpaper: {len(output)} bytes")
+          print(f"Prepared RGB565 wallpaper from kollibrix-assets/images.jpg: {len(output)} bytes")
           PY
       - name: Inspect Petal Aurora cursor archive
         run: |
