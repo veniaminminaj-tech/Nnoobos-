@@ -23,6 +23,16 @@ the user explicitly confirms the exact operation. Windows and existing data
 must not be silently removed. BIOS and UEFI boot support will be tested
 separately.
 
+## KolibriX USB (32-bit x86)
+
+A separate **KolibriX USB** live edition is being developed for i686/PAE
+computers. It uses a Debian-based 32-bit live system, boots from removable
+media, and is configured for LUKS-encrypted persistence so files and live
+system changes can survive restarts. Its BIOS ISO build and QEMU smoke test
+run in the **KolibriX USB 32-bit** GitHub Actions workflow. This is separate
+from the native Rust x86_64 kernel track; see [usb-live32/README.md](usb-live32/README.md)
+for the current target and limitations.
+
 ## Development tracks
 
 - kolibrix-rust — native Rust kernel and system.
