@@ -171,38 +171,86 @@ fn fill_rect(
     }
 }
 
-fn draw_boot_desktop() -> bool {
-    let Some(response) = FRAMEBUFFER_REQUEST.response() else {
-        return false;
-    };
-    let Some(framebuffer) = response.framebuffers().first() else {
-        return false;
-    };
-    if framebuffer.memory_model != FRAMEBUFFER_RGB || framebuffer.bpp != 32 {
-        return false;
+fn boot_glyph(ch: u8) -> [u8; 7] {
+    match ch {
+        b'A' => [14,17,17,31,17,17,17], b'B' => [30,17,17,30,17,17,30],
+        b'C' => [14,17,16,16,16,17,14], b'D' => [30,17,17,17,17,17,30],
+        b'E' => [31,16,16,30,16,16,31], b'G' => [14,17,16,23,17,17,15],
+        b'I' => [31,4,4,4,4,4,31], b'K' => [17,18,20,24,20,18,17],
+        b'L' => [16,16,16,16,16,16,31], b'N' => [17,25,21,19,17,17,17],
+        b'O' => [14,17,17,17,17,17,14], b'R' => [30,17,17,30,20,18,17],
+        b'S' => [15,16,16,14,1,1,30], b'T' => [31,4,4,4,4,4,4],
+        b'X' => [17,17,10,4,10,17,17], b'.' => [0,0,0,0,0,12,12],
+        b':' => [0,12,12,0,12,12,0], b' ' => [0; 7],
+        _ => [31,17,1,2,4,0,4],
     }
+}
+
+fn draw_boot_text(
+    pixels: *mut u32, pitch: usize, width: usize, height: usize,
+    x: usize, y: usize, text: &[u8], scale: usize, color: u32,
+) {
+    let mut cursor_x = x;
+    for &ch in text {
+        let glyph = boot_glyph(ch);
+        for (row, bits) in glyph.iter().enumerate() {
+            for col in 0..5 {
+                if bits & (1 << (4 - col)) != 0 {
+                    fill_rect(pixels, pitch, width, height,
+                        cursor_x + col * scale, y + row * scale,
+                        scale, scale, color);
+                }
+            }
+        }
+        cursor_x = cursor_x.saturating_add(6 * scale);
+    }
+}
+
+fn draw_boot_desktop() -> bool {
+    let Some(response) = FRAMEBUFFER_REQUEST.response() else { return false; };
+    let Some(framebuffer) = response.framebuffers().first() else { return false; };
+    if framebuffer.memory_model != FRAMEBUFFER_RGB || framebuffer.bpp != 32 { return false; }
 
     let width = framebuffer.width as usize;
     let height = framebuffer.height as usize;
-    let pitch_pixels = framebuffer.pitch as usize / core::mem::size_of::<u32>();
-    if width == 0 || height == 0 || pitch_pixels < width {
-        return false;
-    }
+    let pitch = framebuffer.pitch as usize / core::mem::size_of::<u32>();
+    if width < 640 || height < 400 || pitch < width { return false; }
 
     let pixels = framebuffer.address() as *mut u32;
-    fill_rect(pixels, pitch_pixels, width, height, 0, 0, width, height, 0x001A2638);
-    fill_rect(pixels, pitch_pixels, width, height, 0, 0, width, 42, 0x002B3E55);
+    fill_rect(pixels, pitch, width, height, 0, 0, width, height, 0x000B1424);
+    // Subtle centered accent lines create a branded, uncluttered boot screen.
+    fill_rect(pixels, pitch, width, height, 0, 0, width, 5, 0x003B82C4);
 
-    let panel_width = width.min(560);
-    let panel_height = height.min(300);
-    let panel_x = width.saturating_sub(panel_width) / 2;
-    let panel_y = height.saturating_sub(panel_height) / 2;
-    fill_rect(pixels, pitch_pixels, width, height, panel_x, panel_y, panel_width, panel_height, 0x00E7EDF5);
-    fill_rect(pixels, pitch_pixels, width, height, panel_x, panel_y, panel_width, 38, 0x003B82C4);
-    fill_rect(pixels, pitch_pixels, width, height, panel_x + 24, panel_y + 68, panel_width.saturating_sub(48), 8, 0x00AAB8C8);
-    fill_rect(pixels, pitch_pixels, width, height, panel_x + 24, panel_y + 92, panel_width.saturating_sub(96), 8, 0x00AAB8C8);
-    fill_rect(pixels, pitch_pixels, width, height, panel_x + 24, panel_y + 132, 150, 42, 0x003B82C4);
-    fill_rect(pixels, pitch_pixels, width, height, 0, height.saturating_sub(36), width, 36, 0x00121C2A);
+    let panel_width = 620.min(width.saturating_sub(48));
+    let panel_height = 330.min(height.saturating_sub(48));
+    let px = (width - panel_width) / 2;
+    let py = (height - panel_height) / 2;
+    fill_rect(pixels, pitch, width, height, px, py, panel_width, panel_height, 0x00152236);
+    fill_rect(pixels, pitch, width, height, px, py, panel_width, 2, 0x003B82C4);
+
+    // Simple square KolibriX mark.
+    let mark_x = width / 2 - 30;
+    let mark_y = py + 48;
+    fill_rect(pixels, pitch, width, height, mark_x, mark_y, 60, 60, 0x003B82C4);
+    fill_rect(pixels, pitch, width, height, mark_x + 12, mark_y + 12, 36, 36, 0x00152236);
+    fill_rect(pixels, pitch, width, height, mark_x + 21, mark_y + 21, 18, 18, 0x0076D7A8);
+
+    draw_boot_text(pixels, pitch, width, height, width / 2 - 108, py + 128,
+        b"KOLIBRIX", 3, 0x00F1F5FB);
+    draw_boot_text(pixels, pitch, width, height, width / 2 - 114, py + 174,
+        b"STARTING KOLIBRIX...", 2, 0x00AFC2DA);
+    draw_boot_text(pixels, pitch, width, height, width / 2 - 84, py + 222,
+        b"INITIALIZING SYSTEM", 1, 0x007F96B3);
+
+    // A segmented activity indicator (not a percentage-based progress claim).
+    let bar_x = width / 2 - 110;
+    let bar_y = py + 264;
+    for segment in 0..10 {
+        let color = if segment < 3 { 0x003B82C4 } else { 0x0030445E };
+        fill_rect(pixels, pitch, width, height, bar_x + segment * 23, bar_y, 17, 7, color);
+    }
+    draw_boot_text(pixels, pitch, width, height, width / 2 - 42, py + 288,
+        b"PLEASE WAIT", 1, 0x007F96B3);
     true
 }
 
