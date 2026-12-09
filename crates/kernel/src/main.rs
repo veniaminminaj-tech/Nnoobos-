@@ -628,11 +628,20 @@ pub extern "C" fn kernel_main() -> ! {
 
     #[cfg(feature = "desktop")]
     {
+        let full_hd_available = FRAMEBUFFER_REQUEST.response()
+            .and_then(|response| response.framebuffers().first().map(|fb| fb.width >= 1920 && fb.height >= 1080 && fb.bpp == 32))
+            .unwrap_or(false);
+        if full_hd_available {
+            serial_write("Framebuffer: Full HD 1920x1080x32 or higher\\n");
+        } else {
+            serial_write("Framebuffer: Full HD 1920x1080x32 unavailable\\n");
+        }
+
         if draw_native_desktop() {
             serial_write("Desktop: native framebuffer shell drawn\\n");
             serial_write("KOLIBRIX_DESKTOP_READY\\n");
         } else {
-            serial_write("Desktop: framebuffer unavailable or unsupported\\n");
+            serial_write("Desktop: framebuffer unavailable or below Full HD\\n");
             serial_write("KOLIBRIX_DESKTOP_FALLBACK\\n");
         }
     }
