@@ -307,6 +307,16 @@ jobs:
               target.write(output)
           print(f"Prepared RGB565 wallpaper: {len(output)} bytes")
           PY
+      - name: Inspect Petal Aurora cursor archive
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          archive = "assets/cursors/petal-aurora-cursor-set.zip"
+          with zipfile.ZipFile(archive) as pack:
+              for item in pack.infolist():
+                  if not item.is_dir():
+                      print(f"CURSOR_ASSET {item.filename} {item.file_size}")
+          PY
       - name: Build KolibriX Desktop kernel
         run: |
           cargo build --release -p kolibrix-kernel --features desktop
