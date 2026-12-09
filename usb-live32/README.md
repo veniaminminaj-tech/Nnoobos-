@@ -32,7 +32,7 @@ BIOS ISO. It uses Debian live-build and publishes
 2. On the remaining unallocated space, create a separate Linux partition.
    Do not resize or format the ISO partition.
 3. On a Linux computer, run
-   `sudo ./tools/create-encrypted-persistence.sh /dev/DEVICE_PARTITION`
+   `sudo bash ./tools/create-encrypted-persistence.sh /dev/DEVICE_PARTITION`
    from this directory, replacing the argument with the exact new partition
    (for example, a partition path, not the whole USB disk).
 4. The helper asks for an explicit erase confirmation, creates a LUKS2
