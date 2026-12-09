@@ -550,8 +550,11 @@ fn run_desktop_loop() -> ! {
     let mut terminal_input = [0_u8; 64];
     let mut terminal_input_len = 0_usize;
     let mut terminal_output = [0_u8; 96];
-    let mut mouse_x = 400_usize;
-    let mut mouse_y = 300_usize;
+    let (screen_width, screen_height) = FRAMEBUFFER_REQUEST.response()
+        .and_then(|r| r.framebuffers().first().map(|fb| (fb.width as usize, fb.height as usize)))
+        .unwrap_or((1920, 1080));
+    let mut mouse_x = screen_width / 2;
+    let mut mouse_y = screen_height / 2;
     let mut packet = [0_u8; 3];
     let mut packet_len = 0_usize;
     let mut left_was_down = false;
@@ -571,6 +574,11 @@ fn run_desktop_loop() -> ! {
             packet_len += 1;
             if packet_len == 3 {
                 let flags = packet[0];
+                // Discard packets with X/Y overflow instead of turning them into cursor jumps.
+                if flags & 0xC0 != 0 {
+                    packet_len = 0;
+                    continue;
+                }
                 let dx = packet[1] as i8 as isize;
                 let dy = packet[2] as i8 as isize;
                 mouse_x = (mouse_x as isize + dx).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.width as isize - 1)).unwrap_or(799)) as usize;
