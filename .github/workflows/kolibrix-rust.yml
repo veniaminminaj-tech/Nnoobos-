@@ -48,6 +48,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch KolibriX visual assets
+        uses: actions/checkout@v4
+        with:
+          repository: veniaminminaj-tech/kollibrix-assets
+          ref: main
+          path: kollibrix-assets
       - uses: dtolnay/rust-toolchain@nightly
         with:
           components: rust-src
@@ -88,7 +94,11 @@ jobs:
           make -C limine
       - name: Assemble hybrid BIOS and UEFI ISO
         run: |
-          mkdir -p iso_root/boot iso_root/EFI/BOOT
+          mkdir -p iso_root/boot iso_root/EFI/BOOT iso_root/boot/kollibrix-assets/cursors
+          cp -a kollibrix-assets/. iso_root/boot/kollibrix-assets/
+          if [ -f kollibrix-assets/Petal-Aurora-Cursor-Set-db83a3ca.zip ]; then
+            unzip -o kollibrix-assets/Petal-Aurora-Cursor-Set-db83a3ca.zip -d iso_root/boot/kollibrix-assets/cursors
+          fi
           cp target/x86_64-unknown-none/release/kolibrix-kernel iso_root/boot/
           cp crates/kernel/limine.conf iso_root/limine.conf
           cp limine/limine-bios.sys iso_root/
