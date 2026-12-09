@@ -12,6 +12,26 @@ const WHITE: u32 = 0x00FFFFFF;
 const GREEN: u32 = 0x0045B98B;
 const ORANGE: u32 = 0x00E7A64B;
 
+/// Theme colors are loaded from the KolibriX asset manifest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Theme {
+    pub wallpaper_top: u32, pub wallpaper_upper: u32, pub wallpaper_middle: u32,
+    pub wallpaper_lower: u32, pub wallpaper_glow: u32, pub wallpaper_glow_secondary: u32,
+    pub system_bar: u32, pub system_bar_border: u32, pub taskbar: u32, pub taskbar_border: u32,
+    pub accent: u32, pub accent_secondary: u32, pub text: u32, pub muted_text: u32,
+    pub panel: u32, pub panel_header: u32, pub panel_sidebar: u32, pub selection: u32,
+    pub success: u32, pub warning: u32,
+}
+
+pub const BUILTIN_THEME: Theme = Theme {
+    wallpaper_top: 0x000B1428, wallpaper_upper: 0x00101D37, wallpaper_middle: 0x00152A4A,
+    wallpaper_lower: 0x000B1428, wallpaper_glow: 0x001B4160, wallpaper_glow_secondary: 0x001D5361,
+    system_bar: 0x0010192B, system_bar_border: 0x00344A67, taskbar: 0x0010192B,
+    taskbar_border: 0x004A617E, accent: 0x003B82D6, accent_secondary: 0x008FD5FF,
+    text: 0x00F1F5FB, muted_text: 0x00B9C8DA, panel: 0x00F4F6FA, panel_header: 0x00E4E9F0,
+    panel_sidebar: 0x00E9EDF3, selection: 0x00D6E5F8, success: 0x0045B98B, warning: 0x00E7A64B,
+};
+
 struct Canvas<'a> {
     pixels: &'a mut [u32],
     width: usize,
@@ -122,6 +142,13 @@ impl Canvas<'_> {
 /// Draw the macOS-inspired KolibriX Desktop shell into an RGBX framebuffer.
 /// The stride is measured in pixels. Returns false for invalid dimensions.
 pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usize) -> bool {
+    draw_desktop_with_theme(pixels, width, height, stride, &BUILTIN_THEME)
+}
+
+/// Draw the desktop using values supplied by the selected theme.
+pub fn draw_desktop_with_theme(
+    pixels: &mut [u32], width: usize, height: usize, stride: usize, theme: &Theme,
+) -> bool {
     if width < 1920 || height < 1080 || stride < width {
         return false;
     }
@@ -136,8 +163,8 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
 
     // Layered blue-violet wallpaper, drawn without allocation or image decoding.
     let bands = [
-        0x000B1428, 0x00101D37, 0x00122240, 0x00152A4A,
-        0x00172E50, 0x00162948, 0x00101B33, 0x000B1428,
+        theme.wallpaper_top, theme.wallpaper_upper, theme.wallpaper_upper, theme.wallpaper_middle,
+        theme.wallpaper_middle, theme.wallpaper_middle, theme.wallpaper_upper, theme.wallpaper_lower,
     ];
     for (index, color) in bands.iter().enumerate() {
         let y = index * height / bands.len();
@@ -145,20 +172,20 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
         canvas.rect(0, y, width, next.saturating_sub(y), *color);
     }
     // Soft geometric light forms in the wallpaper.
-    canvas.circle(width.saturating_mul(3) / 4, height / 3, height.min(width) / 3, 0x001B4160);
-    canvas.circle(width.saturating_mul(3) / 4 + 18, height / 3 + 12, height.min(width) / 4, 0x001D5361);
+    canvas.circle(width.saturating_mul(3) / 4, height / 3, height.min(width) / 3, theme.wallpaper_glow);
+    canvas.circle(width.saturating_mul(3) / 4 + 18, height / 3 + 12, height.min(width) / 4, theme.wallpaper_glow_secondary);
 
     // KolibriX dark system bar.
-    canvas.rect(0, 0, width, 42, 0x0010192B);
-    canvas.rect(0, 41, width, 1, 0x00344A67);
-    canvas.round_rect(18, 9, 25, 25, 7, 0x003B82D6);
+    canvas.rect(0, 0, width, 42, theme.system_bar);
+    canvas.rect(0, 41, width, 1, theme.system_bar_border);
+    canvas.round_rect(18, 9, 25, 25, 7, theme.accent);
     canvas.rect(24, 15, 6, 6, WHITE);
     canvas.rect(32, 15, 6, 6, WHITE);
     canvas.rect(24, 23, 6, 6, WHITE);
     canvas.rect(32, 23, 6, 6, WHITE);
-    canvas.text(54, 18, "KOLIBRIX", 1, WHITE);
-    canvas.text(142, 18, "DESKTOP   FILES   VIEW   HELP", 1, 0x00B9C8DA);
-    canvas.text(width.saturating_sub(150), 18, "WORKSPACE  1", 1, 0x00B9C8DA);
+    canvas.text(54, 18, "KOLIBRIX", 1, theme.text);
+    canvas.text(142, 18, "DESKTOP   FILES   VIEW   HELP", 1, theme.muted_text);
+    canvas.text(width.saturating_sub(150), 18, "WORKSPACE  1", 1, theme.muted_text);
 
     // Desktop shortcuts aligned along the left edge.
     let icon_x = 28;
