@@ -255,6 +255,9 @@ fn draw_boot_desktop() -> bool {
 }
 
 #[cfg(feature = "desktop")]
+include!(concat!(env!("OUT_DIR"), "/default_theme.rs"));
+
+#[cfg(feature = "desktop")]
 fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_folder: u8, terminal_input: &str, terminal_output: &str) -> bool {
     let Some(response) = FRAMEBUFFER_REQUEST.response() else {
         return false;
@@ -279,7 +282,7 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
     let pixels = framebuffer.address() as *mut u32;
     // Limine provides a mapped framebuffer region whose size is pitch * height.
     let buffer = unsafe { core::slice::from_raw_parts_mut(pixels, pixel_count) };
-    if !kolibrix_desktop_core::draw_desktop(buffer, width, height, stride) {
+    if !kolibrix_desktop_core::draw_desktop_with_theme(buffer, width, height, stride, &ASSET_THEME) {
         return false;
     }
     if menu_open {
