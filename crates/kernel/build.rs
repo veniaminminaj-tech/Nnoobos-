@@ -48,7 +48,7 @@ fn main() {
     fs::write(path, output).expect("write generated asset theme");
 
     // CI converts the source JPEG to compact RGB565 before the desktop build.
-    let wallpaper_source = PathBuf::from("../../assets/wallpapers/kolibrix-aurora.rgb565");
+    let wallpaper_source = PathBuf::from("wallpaper.rgb565");
     println!("cargo:rerun-if-changed={}", wallpaper_source.display());
     let wallpaper_output = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR")).join("wallpaper.rgb565");
     if wallpaper_source.exists() {
