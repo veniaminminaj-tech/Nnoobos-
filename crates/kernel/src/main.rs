@@ -488,6 +488,10 @@ fn run_desktop_loop() -> ! {
     let mut packet = [0_u8; 3];
     let mut packet_len = 0_usize;
     let mut left_was_down = false;
+    // Render once at startup, then only after actual input/state changes.
+    // Repainting the entire 1920x1080 framebuffer in the polling loop caused
+    // unnecessary tearing/flicker and saturated the emulated CPU.
+    let mut needs_redraw = true;
     set_terminal_output(&mut terminal_output, "TYPE HELP TO LIST COMMANDS");
     mouse_init();
     serial_write("Desktop: click desktop icons, Start, or pinned taskbar apps to launch.\n");
@@ -502,7 +506,13 @@ fn run_desktop_loop() -> ! {
                 let dy = packet[2] as i8 as isize;
                 mouse_x = (mouse_x as isize + dx).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.width as isize - 1)).unwrap_or(799)) as usize;
                 mouse_y = (mouse_y as isize - dy).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.height as isize - 1)).unwrap_or(599)) as usize;
+                if dx != 0 || dy != 0 {
+                    needs_redraw = true;
+                }
                 let left_down = flags & 1 != 0;
+                if left_down != left_was_down {
+                    needs_redraw = true;
+                }
                 if left_down && !left_was_down {
                     let (w, h) = FRAMEBUFFER_REQUEST.response()
                         .and_then(|r| r.framebuffers().first().map(|f| (f.width as usize, f.height as usize)))
@@ -545,6 +555,7 @@ fn run_desktop_loop() -> ! {
         if let Some(scancode) = read_keyboard_scancode() {
             if scancode & 0x80 == 0 {
                 if active_app == 2 {
+                    needs_redraw = true;
                     // Keyboard input is reserved for typing commands inside the Terminal.
                     // Opening, switching and closing desktop apps are mouse-only actions.
                     match scancode {
@@ -564,7 +575,10 @@ fn run_desktop_loop() -> ! {
         }
         let input = core::str::from_utf8(&terminal_input[..terminal_input_len]).unwrap_or("");
         let output = core::str::from_utf8(&terminal_output).unwrap_or("").trim_end_matches('\0');
-        render_desktop_with_pointer(menu_open, active_app, browser_page, explorer_folder, input, output, mouse_x, mouse_y);
+        if needs_redraw {
+            render_desktop_with_pointer(menu_open, active_app, browser_page, explorer_folder, input, output, mouse_x, mouse_y);
+            needs_redraw = false;
+        }
         core::hint::spin_loop();
     }
 }
