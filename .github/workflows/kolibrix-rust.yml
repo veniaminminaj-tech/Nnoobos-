@@ -58,6 +58,8 @@ jobs:
         with:
           components: rust-src
           targets: x86_64-unknown-none
+      - name: Install asset-provided default theme
+        run: cp kollibrix-assets/themes/kolibrix-aurora.toml crates/kernel/default-theme.toml
       - name: Build kernel ELF
         run: cargo build --release -p kolibrix-kernel
       - name: Inspect kernel ELF
