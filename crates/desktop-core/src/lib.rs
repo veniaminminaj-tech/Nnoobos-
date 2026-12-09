@@ -149,6 +149,14 @@ pub fn draw_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usi
 pub fn draw_desktop_with_theme(
     pixels: &mut [u32], width: usize, height: usize, stride: usize, theme: &Theme,
 ) -> bool {
+    draw_desktop_with_wallpaper(pixels, width, height, stride, theme, &[], 0, 0)
+}
+
+/// Draw the desktop with an optional RGB565 wallpaper decoded at build time.
+pub fn draw_desktop_with_wallpaper(
+    pixels: &mut [u32], width: usize, height: usize, stride: usize, theme: &Theme,
+    wallpaper: &[u8], wallpaper_width: usize, wallpaper_height: usize,
+) -> bool {
     if width < 1920 || height < 1080 || stride < width {
         return false;
     }
@@ -161,19 +169,36 @@ pub fn draw_desktop_with_theme(
 
     let mut canvas = Canvas { pixels, width, height, stride };
 
-    // Layered blue-violet wallpaper, drawn without allocation or image decoding.
-    let bands = [
-        theme.wallpaper_top, theme.wallpaper_upper, theme.wallpaper_upper, theme.wallpaper_middle,
-        theme.wallpaper_middle, theme.wallpaper_middle, theme.wallpaper_upper, theme.wallpaper_lower,
-    ];
-    for (index, color) in bands.iter().enumerate() {
-        let y = index * height / bands.len();
-        let next = (index + 1) * height / bands.len();
-        canvas.rect(0, y, width, next.saturating_sub(y), *color);
+    // Use the actual KolibriX Aurora image when the build pipeline supplied it.
+    // RGB565 keeps the embedded wallpaper compact and requires no runtime decoder.
+    let expected_wallpaper = wallpaper_width.saturating_mul(wallpaper_height).saturating_mul(2);
+    if wallpaper_width > 0 && wallpaper_height > 0 && wallpaper.len() >= expected_wallpaper {
+        for y in 0..height {
+            let source_y = y * wallpaper_height / height;
+            for x in 0..width {
+                let source_x = x * wallpaper_width / width;
+                let offset = (source_y * wallpaper_width + source_x) * 2;
+                let packed = u16::from_le_bytes([wallpaper[offset], wallpaper[offset + 1]]);
+                let red = ((packed >> 11) & 0x1F) as u32 * 255 / 31;
+                let green = ((packed >> 5) & 0x3F) as u32 * 255 / 63;
+                let blue = (packed & 0x1F) as u32 * 255 / 31;
+                canvas.pixels[y * stride + x] = (red << 16) | (green << 8) | blue;
+            }
+        }
+    } else {
+        // Safe built-in aurora gradient fallback for builds without the image asset.
+        let bands = [
+            theme.wallpaper_top, theme.wallpaper_upper, theme.wallpaper_upper, theme.wallpaper_middle,
+            theme.wallpaper_middle, theme.wallpaper_middle, theme.wallpaper_upper, theme.wallpaper_lower,
+        ];
+        for (index, color) in bands.iter().enumerate() {
+            let y = index * height / bands.len();
+            let next = (index + 1) * height / bands.len();
+            canvas.rect(0, y, width, next.saturating_sub(y), *color);
+        }
+        canvas.circle(width.saturating_mul(3) / 4, height / 3, height.min(width) / 3, theme.wallpaper_glow);
+        canvas.circle(width.saturating_mul(3) / 4 + 18, height / 3 + 12, height.min(width) / 4, theme.wallpaper_glow_secondary);
     }
-    // Soft geometric light forms in the wallpaper.
-    canvas.circle(width.saturating_mul(3) / 4, height / 3, height.min(width) / 3, theme.wallpaper_glow);
-    canvas.circle(width.saturating_mul(3) / 4 + 18, height / 3 + 12, height.min(width) / 4, theme.wallpaper_glow_secondary);
 
     // KolibriX dark system bar.
     canvas.rect(0, 0, width, 42, theme.system_bar);
