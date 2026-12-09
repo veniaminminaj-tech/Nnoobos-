@@ -9,6 +9,9 @@ on:
       - "rust-toolchain.toml"
       - ".cargo/**"
       - "crates/**"
+      - "assets/**"
+      - "boot/**"
+      - "kernel/**"
       - ".github/workflows/kolibrix-rust.yml"
   pull_request:
     paths:
