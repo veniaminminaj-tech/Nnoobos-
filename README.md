@@ -52,18 +52,32 @@ not required by the CLI edition.
 
 The CLI kernel has an initial interactive serial console with help, clear,
 echo, uname and version. It is a bring-up console, not yet a normal keyboard-
-driven PC terminal. The Desktop boot entry requests a 1920×1080×32 framebuffer, and the native Desktop renderer requires at least Full HD (1920×1080). Displays or virtual machines that cannot provide this mode will not start the graphical shell. The Desktop renderer draws a macOS-inspired wallpaper,
-traffic-light window controls, a Windows-style taskbar with Dock-like icon
-magnification, shortcuts, a launcher and app windows. Press B to open
-KolibriX Browser; keys 1-4 switch between its built-in Home, About, Help and
-Network Status pages, and Esc closes it. These are local offline pages only:
-Ethernet/Wi-Fi drivers, TCP/IP, DNS, HTTP and HTTPS are not implemented, so
-public websites cannot be opened yet. File Explorer opens with virtual root folders (BOOT, SYSTEM, APPS, USERS and
-TMP); folder navigation is available, but real file access awaits VFS and
-storage drivers. KX CLI is an interactive on-screen terminal with help, echo,
-clear, ls, pwd, whoami, uname and version commands; ls currently reports
-virtual folders only. Mouse input, VFS, storage drivers and the installer are
-not implemented yet.
+driven PC terminal. The Desktop boot entry requests a 1920×1080×32 framebuffer,
+and the native Desktop renderer requires at least Full HD (1920×1080). A VM or
+display that cannot provide this mode falls back instead of starting the
+graphical shell. The desktop supports PS/2 mouse polling; click desktop icons,
+Start, or pinned taskbar apps to launch programs, and click the red window
+control to close an app. Keyboard input is currently used only to type inside
+KX CLI. The Browser contains offline Home, About, Help and Network Status
+pages; Ethernet/Wi-Fi drivers, TCP/IP, DNS, HTTP and HTTPS are not implemented,
+so public websites cannot be opened yet. File Explorer opens virtual root
+folders (BOOT, SYSTEM, APPS, USERS and TMP); folder navigation is available,
+but real file access awaits VFS and storage drivers. KX CLI provides help,
+echo, clear, ls, pwd, whoami, uname and version commands; ls currently reports
+virtual folders only. VFS, storage drivers and the installer are not
+implemented yet.
+
+### VirtualBox test settings
+
+- Create an x86_64 VM and attach the **KolibriX Desktop ISO**.
+- Set RAM to at least 2 GB and video memory to 128 MB.
+- In **Display**, try the **VBoxSVGA** graphics controller; 3D acceleration
+  is not required for the current 2D framebuffer desktop.
+- Keep the VM display scale at 100%. The Limine desktop boot entry requests
+  1920×1080×32; the virtual graphics adapter must expose that mode.
+- If the Full HD framebuffer is unavailable, the kernel prints a diagnostic
+  and does not launch the graphical desktop. This is intentional rather than
+  silently stretching a smaller framebuffer.
 
 ## Build locally
 
