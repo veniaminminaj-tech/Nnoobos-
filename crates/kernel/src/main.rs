@@ -516,27 +516,17 @@ fn restore_pointer_background(
 fn update_pointer_only(
     x: usize, y: usize, old_x: usize, old_y: usize,
     saved: &mut [u32; POINTER_W * POINTER_H],
-    previous_taskbar: bool,
 ) {
     let Some(framebuffer) = FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first()) else { return; };
     let width = framebuffer.width as usize;
     let height = framebuffer.height as usize;
     let stride = framebuffer.pitch as usize / core::mem::size_of::<u32>();
-    let count = match stride.checked_mul(height) { Some(v) => v, None => return };
+    let count = match stride.checked_mul(height) { Some(v) if stride >= width => v, _ => return };
     let pixels = unsafe { core::slice::from_raw_parts_mut(framebuffer.address() as *mut u32, count) };
 
+    // Only touch the old and new cursor rectangles. In particular, never repaint
+    // the taskbar or desktop while the pointer is moving.
     restore_pointer_background(pixels, stride, width, height, old_x, old_y, saved);
-
-    let taskbar_y = height.saturating_sub(66);
-    let on_taskbar = y >= taskbar_y;
-    if previous_taskbar || on_taskbar {
-        // Repaint only the 66-pixel taskbar strip, never the entire desktop.
-        kolibrix_desktop_core::draw_taskbar_with_hover(
-            pixels, width, height, stride,
-            if on_taskbar { x } else { width.saturating_add(1000) },
-        );
-    }
-
     save_pointer_background(pixels, stride, width, height, x, y, saved);
     kolibrix_desktop_core::draw_mouse_pointer(pixels, width, height, stride, x, y);
 }
@@ -563,7 +553,6 @@ fn run_desktop_loop() -> ! {
     // unnecessary tearing/flicker and saturated the emulated CPU.
     let mut needs_redraw = true;
     let mut pointer_background = [0_u32; POINTER_W * POINTER_H];
-    let mut previous_taskbar = false;
     set_terminal_output(&mut terminal_output, "TYPE HELP TO LIST COMMANDS");
     mouse_init();
     serial_write("Desktop: click desktop icons, Start, or pinned taskbar apps to launch.\n");
@@ -589,11 +578,7 @@ fn run_desktop_loop() -> ! {
                         (mouse_x as isize - dx).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.width as isize - 1)).unwrap_or(799)) as usize,
                         (mouse_y as isize + dy).clamp(0, FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first().map(|f| f.height as isize - 1)).unwrap_or(599)) as usize,
                         &mut pointer_background,
-                        previous_taskbar,
                     );
-                    previous_taskbar = FRAMEBUFFER_REQUEST.response()
-                        .and_then(|r| r.framebuffers().first().map(|f| mouse_y >= f.height as usize - 66))
-                        .unwrap_or(false);
                 }
                 let left_down = flags & 1 != 0;
                 if left_down != left_was_down {
@@ -669,11 +654,8 @@ fn run_desktop_loop() -> ! {
             let stride = framebuffer.pitch as usize / core::mem::size_of::<u32>();
             let count = match stride.checked_mul(height) { Some(v) => v, None => halt() };
             let pixels = unsafe { core::slice::from_raw_parts_mut(framebuffer.address() as *mut u32, count) };
-            previous_taskbar = mouse_y >= height.saturating_sub(66);
-            kolibrix_desktop_core::draw_taskbar_with_hover(
-                pixels, width, height, stride,
-                if previous_taskbar { mouse_x } else { width.saturating_add(1000) },
-            );
+            // Keep the taskbar static between full UI redraws; cursor motion
+            // is handled by the small dirty-rectangle path above.
             save_pointer_background(pixels, stride, width, height, mouse_x, mouse_y, &mut pointer_background);
             kolibrix_desktop_core::draw_mouse_pointer(pixels, width, height, stride, mouse_x, mouse_y);
             needs_redraw = false;
