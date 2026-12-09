@@ -254,7 +254,6 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>) {
     canvas.rect(0, bar_y + 1, width, 1, 0x00263850);
 
     // Start button and compact search field stay on the left, like Windows.
-    let blue = 0x003B82D6;
     let start_x = 20;
     let start_y = bar_y + 15;
     canvas.round_rect(12, bar_y + 8, 42, 48, 12, 0x00263850);
