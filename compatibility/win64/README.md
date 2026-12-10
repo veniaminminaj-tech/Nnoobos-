@@ -36,6 +36,11 @@ Additional dependencies to investigate: `kernelbase.dll`, `win32u.dll`, API-set 
 
 Wine is free software distributed under the GNU LGPL. Before copying or adapting any upstream source file, preserve its copyright and license notices, include the applicable license text, and record the upstream file and revision. Review each file's own header because licensing can vary by file. Do not represent upstream source as original KolibriX code.
 
-## Current status
+## Current implementation status
 
-This manifest only records upstream locations and the integration plan. It does not claim that these DLLs have been ported, compiled, or are loadable by KolibriX yet.
+- `crates/pe-loader` is now a workspace crate with a bounds-checked PE32+ x86_64 header/section parser.
+- It validates the DOS and PE signatures, AMD64 machine type, PE32+ optional-header magic, image/header sizes, entry-point range, section table, and raw section ranges.
+- It exposes the import-directory RVA/size for the next stage.
+- Unit tests cover a minimal x86_64 PE32+ image, a non-PE file, and truncated section data.
+
+**Not implemented yet:** mapping sections into virtual memory, applying relocations, resolving imports, loading DLLs, creating a process, switching to user mode, or executing an EXE. The parser is deliberately not an executor; those require kernel memory/process infrastructure and a controlled syscall boundary. No Windows DLLs are bundled or claimed to work.
