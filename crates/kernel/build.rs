@@ -63,6 +63,20 @@ fn main() {
         println!("cargo:rustc-env=KOLIBRIX_WALLPAPER_HEIGHT=0");
     }
 
+    // App icons are converted by CI from the three supplied JPEGs into 32x32 RGBA.
+    for name in ["icon-file-manager.rgba", "icon-terminal.rgba", "icon-browser.rgba"] {
+        let source = PathBuf::from(name);
+        println!("cargo:rerun-if-changed={}", source.display());
+        let output = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR")).join(name);
+        if source.exists() {
+            fs::copy(&source, &output).expect("copy supplied app icon");
+        } else if env::var_os("CARGO_FEATURE_DESKTOP").is_some() {
+            panic!("Desktop build requires supplied app icon: {}", name);
+        } else {
+            fs::write(&output, []).expect("write empty CLI icon placeholder");
+        }
+    }
+
     let cursor_source = PathBuf::from("cursor.rgba");
     println!("cargo:rerun-if-changed={}", cursor_source.display());
     let cursor_output = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR")).join("cursor.rgba");

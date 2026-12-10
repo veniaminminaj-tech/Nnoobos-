@@ -332,6 +332,22 @@ jobs:
               Path("crates/kernel/cursor.rgba").write_bytes(canvas.tobytes())
               print(f"Embedded cursor image from supplied pack: {chosen}")
           PY
+      - name: Prepare supplied application icons
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          assets = {
+              "images (3).jpg": "icon-file-manager.rgba",
+              "images (1).jpg": "icon-terminal.rgba",
+              "images (2).jpg": "icon-browser.rgba",
+          }
+          for source, target in assets.items():
+              image = Image.open(Path("kollibrix-assets") / source).convert("RGBA")
+              image = image.resize((32, 32), Image.Resampling.LANCZOS)
+              Path("crates/kernel", target).write_bytes(image.tobytes())
+              print(f"Prepared {source} -> {target}")
+          PY
       - name: Build KolibriX Desktop kernel
         run: |
           cargo build --release -p kolibrix-kernel --features desktop

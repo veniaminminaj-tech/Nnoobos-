@@ -422,8 +422,12 @@ fn render_desktop_with_pointer(
     let stride = framebuffer.pitch as usize / core::mem::size_of::<u32>();
     let count = match stride.checked_mul(height) { Some(v) => v, None => return false };
     let pixels = unsafe { core::slice::from_raw_parts_mut(framebuffer.address() as *mut u32, count) };
-    // Right-side vertical dock with magnification around the live mouse pointer.
+    // Draw the supplied app artwork over the old generated placeholder glyphs.
     kolibrix_desktop_core::draw_taskbar_with_hover_and_theme(pixels, width, height, stride, mouse_y, &ASSET_THEME);
+    let dock_x = width.saturating_sub(72);
+    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 116, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba")), 32, 32);
+    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 174, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba")), 32, 32);
+    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 290, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba")), 32, 32);
     kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, mouse_x, mouse_y, include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba")), 32, 32)
 }
 
@@ -686,10 +690,17 @@ fn run_desktop_loop() -> ! {
 
         if let Some(scancode) = read_keyboard_scancode() {
             if scancode & 0x80 == 0 {
-                if active_app == 2 {
+                if scancode == 0x01 && active_app != 0 {
+                    // Escape always closes the foreground window, including immediately after launch.
+                    active_app = 0;
+                    menu_open = false;
+                    dragging_window = false;
+                    window_x_offset = 0;
+                    window_y_offset = 0;
+                    needs_redraw = true;
+                } else if active_app == 2 {
                     needs_redraw = true;
                     // Keyboard input is reserved for typing commands inside the Terminal.
-                    // Opening, switching and closing desktop apps are mouse-only actions.
                     match scancode {
                         0x1C => {
                             if let Ok(command) = core::str::from_utf8(&terminal_input[..terminal_input_len]) {
