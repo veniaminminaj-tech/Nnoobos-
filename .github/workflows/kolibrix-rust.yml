@@ -307,15 +307,30 @@ jobs:
               target.write(output)
           print(f"Prepared RGB565 wallpaper from kollibrix-assets/images.jpg: {len(output)} bytes")
           PY
-      - name: Inspect Petal Aurora cursor archive
+      - name: Prepare original Petal Aurora cursor bitmap
         run: |
           python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import io
           import zipfile
-          archive = "assets/cursors/petal-aurora-cursor-set.zip"
+
+          archive = "kollibrix-assets/Petal-Aurora-Cursor-Set-db83a3ca.zip"
           with zipfile.ZipFile(archive) as pack:
-              for item in pack.infolist():
-                  if not item.is_dir():
-                      print(f"CURSOR_ASSET {item.filename} {item.file_size}")
+              candidates = [n for n in pack.namelist()
+                            if n.lower().endswith((".cur", ".png")) and not n.endswith("/")]
+              if not candidates:
+                  raise SystemExit("No cursor image found in the supplied Petal Aurora pack")
+              candidates.sort(key=lambda n: (0 if any(k in n.lower()
+                  for k in ("arrow", "normal", "default")) else 1, n))
+              chosen = candidates[0]
+              with pack.open(chosen) as source:
+                  cursor = Image.open(io.BytesIO(source.read())).convert("RGBA")
+              cursor.thumbnail((32, 32), Image.Resampling.LANCZOS)
+              canvas = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+              canvas.alpha_composite(cursor, (0, 0))
+              Path("crates/kernel/cursor.rgba").write_bytes(canvas.tobytes())
+              print(f"Embedded cursor image from supplied pack: {chosen}")
           PY
       - name: Build KolibriX Desktop kernel
         run: |
