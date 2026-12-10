@@ -55,9 +55,22 @@ fn main() {
         fs::copy(&wallpaper_source, &wallpaper_output).expect("copy KolibriX wallpaper");
         println!("cargo:rustc-env=KOLIBRIX_WALLPAPER_WIDTH=1920");
         println!("cargo:rustc-env=KOLIBRIX_WALLPAPER_HEIGHT=1080");
+    } else if env::var_os("CARGO_FEATURE_DESKTOP").is_some() {
+        panic!("Desktop build requires the supplied images.jpg wallpaper; generated fallbacks are disabled");
     } else {
-        fs::write(&wallpaper_output, []).expect("write empty wallpaper fallback");
+        fs::write(&wallpaper_output, []).expect("write empty CLI wallpaper placeholder");
         println!("cargo:rustc-env=KOLIBRIX_WALLPAPER_WIDTH=0");
         println!("cargo:rustc-env=KOLIBRIX_WALLPAPER_HEIGHT=0");
+    }
+
+    let cursor_source = PathBuf::from("cursor.rgba");
+    println!("cargo:rerun-if-changed={}", cursor_source.display());
+    let cursor_output = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR")).join("cursor.rgba");
+    if cursor_source.exists() {
+        fs::copy(&cursor_source, &cursor_output).expect("copy supplied cursor bitmap");
+    } else if env::var_os("CARGO_FEATURE_DESKTOP").is_some() {
+        panic!("Desktop build requires cursor.rgba extracted from the supplied cursor pack");
+    } else {
+        fs::write(&cursor_output, []).expect("write empty CLI cursor placeholder");
     }
 }
