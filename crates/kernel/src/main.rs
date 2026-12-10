@@ -424,7 +424,7 @@ fn render_desktop_with_pointer(
     let pixels = unsafe { core::slice::from_raw_parts_mut(framebuffer.address() as *mut u32, count) };
     // Windows-style taskbar with macOS dock magnification around the live mouse pointer.
     kolibrix_desktop_core::draw_taskbar_with_hover_and_theme(pixels, width, height, stride, mouse_x, &ASSET_THEME);
-    kolibrix_desktop_core::draw_mouse_pointer(pixels, width, height, stride, mouse_x, mouse_y)
+    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, mouse_x, mouse_y, include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba")), 32, 32)
 }
 
 #[cfg(feature = "desktop")]
@@ -496,9 +496,9 @@ fn launch_from_desktop(x: usize, y: usize, width: usize, height: usize, menu_ope
 }
 
 #[cfg(feature = "desktop")]
-const POINTER_W: usize = 14;
+const POINTER_W: usize = 32;
 #[cfg(feature = "desktop")]
-const POINTER_H: usize = 14;
+const POINTER_H: usize = 32;
 
 #[cfg(feature = "desktop")]
 fn save_pointer_background(
@@ -549,34 +549,26 @@ fn update_pointer_only(
     // the taskbar or desktop while the pointer is moving.
     restore_pointer_background(pixels, stride, width, height, old_x, old_y, saved);
     save_pointer_background(pixels, stride, width, height, x, y, saved);
-    // Use volatile MMIO writes for the software cursor. The framebuffer is
-    // device memory: ordinary slice writes may be cached/reordered by the CPU.
-    for offset in 0..POINTER_H {
-        let py = y.saturating_add(offset);
-        if py >= height { continue; }
-        let left = x;
-        let diagonal = x.saturating_add(offset / 2);
-        if left < width {
-            unsafe { pixels.as_mut_ptr().add(py * stride + left).write_volatile(0x00000000); }
-        }
-        if left.saturating_add(1) < width {
-            unsafe { pixels.as_mut_ptr().add(py * stride + left + 1).write_volatile(0x00000000); }
-        }
-        if diagonal < width {
-            unsafe { pixels.as_mut_ptr().add(py * stride + diagonal).write_volatile(0x00000000); }
-        }
-        if diagonal.saturating_add(1) < width {
-            unsafe { pixels.as_mut_ptr().add(py * stride + diagonal + 1).write_volatile(0x00000000); }
-        }
-        if offset > 0 && offset < 13 {
-            if x.saturating_add(1) < width {
-                unsafe { pixels.as_mut_ptr().add(py * stride + x + 1).write_volatile(0x00FFFFFF); }
-            }
-            if diagonal.saturating_add(1) < width {
-                unsafe { pixels.as_mut_ptr().add(py * stride + diagonal + 1).write_volatile(0x00FFFFFF); }
-            }
+    // Draw the exact RGBA bitmap extracted from the user's cursor pack.
+    let cursor = include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba"));
+    for cy in 0..POINTER_H {
+        for cx in 0..POINTER_W {
+            let dx = x.saturating_add(cx);
+            let dy = y.saturating_add(cy);
+            if dx >= width || dy >= height { continue; }
+            let at = (cy * POINTER_W + cx) * 4;
+            let alpha = cursor[at + 3] as u32;
+            if alpha == 0 { continue; }
+            let dst = unsafe { pixels.as_ptr().add(dy * stride + dx).read_volatile() };
+            let inv = 255 - alpha;
+            let r = (cursor[at] as u32 * alpha + ((dst >> 16) & 255) * inv) / 255;
+            let g = (cursor[at + 1] as u32 * alpha + ((dst >> 8) & 255) * inv) / 255;
+            let b = (cursor[at + 2] as u32 * alpha + (dst & 255) * inv) / 255;
+            let color = (r << 16) | (g << 8) | b;
+            unsafe { pixels.as_mut_ptr().add(dy * stride + dx).write_volatile(color); }
         }
     }
+}
 }
 
 #[cfg(feature = "desktop")]
