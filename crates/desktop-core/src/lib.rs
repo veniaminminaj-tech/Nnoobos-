@@ -352,6 +352,10 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_y: Option<usize>, theme: &Theme) 
     canvas.text(bar_x + 47, height.saturating_sub(35), "KX", 1, WHITE);
 }
 
+fn shifted_position(center: usize, delta: isize, maximum: usize) -> usize {
+    (center as isize + delta).clamp(0, maximum as isize) as usize
+}
+
 fn valid_buffer(pixels_len: usize, width: usize, height: usize, stride: usize) -> bool {
     if width < 1920 || height < 1080 || stride < width {
         return false;
@@ -382,15 +386,15 @@ pub fn draw_start_menu(pixels: &mut [u32], width: usize, height: usize, stride: 
 }
 
 /// Draw a simple native app window for the selected launcher shortcut.
-pub fn draw_app_window(pixels: &mut [u32], width: usize, height: usize, stride: usize, app: u8) -> bool {
+pub fn draw_app_window(pixels: &mut [u32], width: usize, height: usize, stride: usize, app: u8, offset_x: isize, offset_y: isize) -> bool {
     if app == 0 || !valid_buffer(pixels.len(), width, height, stride) {
         return false;
     }
     let mut canvas = Canvas { pixels, width, height, stride };
     let panel_width = 440.min(width.saturating_sub(60));
     let panel_height = 250.min(height.saturating_sub(80));
-    let x = (width - panel_width) / 2;
-    let y = (height - panel_height) / 2;
+    let x = shifted_position((width - panel_width) / 2, offset_x, width - panel_width);
+    let y = shifted_position((height - panel_height) / 2, offset_y, height - panel_height);
     let title = match app {
         1 => "FILES",
         2 => "TERMINAL",
@@ -415,7 +419,7 @@ pub fn draw_app_window(pixels: &mut [u32], width: usize, height: usize, stride: 
 
 /// Draw the native File Explorer. Folder IDs are virtual until VFS/storage exist.
 pub fn draw_file_explorer_window(
-    pixels: &mut [u32], width: usize, height: usize, stride: usize, folder: u8,
+    pixels: &mut [u32], width: usize, height: usize, stride: usize, folder: u8, offset_x: isize, offset_y: isize,
 ) -> bool {
     if !valid_buffer(pixels.len(), width, height, stride) {
         return false;
@@ -423,8 +427,8 @@ pub fn draw_file_explorer_window(
     let mut canvas = Canvas { pixels, width, height, stride };
     let panel_width = 680.min(width.saturating_sub(40));
     let panel_height = 420.min(height.saturating_sub(90));
-    let x = (width - panel_width) / 2;
-    let y = (height - panel_height) / 2;
+    let x = shifted_position((width - panel_width) / 2, offset_x, width - panel_width);
+    let y = shifted_position((height - panel_height) / 2, offset_y, height - panel_height);
     canvas.round_rect(x + 5, y + 7, panel_width, panel_height, 12, 0x00405068);
     canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00F8FAFD);
     canvas.round_rect(x, y, panel_width, 42, 12, 0x00E4EAF2);
@@ -472,7 +476,7 @@ pub fn draw_file_explorer_window(
 /// Draw the native keyboard-driven CLI terminal window.
 pub fn draw_terminal_window(
     pixels: &mut [u32], width: usize, height: usize, stride: usize,
-    input: &str, output: &str,
+    input: &str, output: &str, offset_x: isize, offset_y: isize,
 ) -> bool {
     if !valid_buffer(pixels.len(), width, height, stride) {
         return false;
@@ -480,8 +484,8 @@ pub fn draw_terminal_window(
     let mut canvas = Canvas { pixels, width, height, stride };
     let panel_width = 700.min(width.saturating_sub(40));
     let panel_height = 420.min(height.saturating_sub(90));
-    let x = (width - panel_width) / 2;
-    let y = (height - panel_height) / 2;
+    let x = shifted_position((width - panel_width) / 2, offset_x, width - panel_width);
+    let y = shifted_position((height - panel_height) / 2, offset_y, height - panel_height);
     canvas.round_rect(x + 5, y + 7, panel_width, panel_height, 12, 0x00405068);
     canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00151D29);
     canvas.round_rect(x, y, panel_width, 42, 12, 0x00263343);
@@ -524,7 +528,7 @@ pub fn draw_mouse_pointer_rgba(pixels: &mut [u32], width: usize, height: usize, 
 /// Draw KolibriX Browser with built-in offline pages.
 /// Page IDs: 0 home, 1 about, 2 help, 3 network status.
 pub fn draw_browser_window(
-    pixels: &mut [u32], width: usize, height: usize, stride: usize, page: u8,
+    pixels: &mut [u32], width: usize, height: usize, stride: usize, page: u8, offset_x: isize, offset_y: isize,
 ) -> bool {
     if !valid_buffer(pixels.len(), width, height, stride) {
         return false;
@@ -532,8 +536,8 @@ pub fn draw_browser_window(
     let mut canvas = Canvas { pixels, width, height, stride };
     let panel_width = 760.min(width.saturating_sub(40));
     let panel_height = 470.min(height.saturating_sub(90));
-    let x = (width - panel_width) / 2;
-    let y = (height - panel_height) / 2;
+    let x = shifted_position((width - panel_width) / 2, offset_x, width - panel_width);
+    let y = shifted_position((height - panel_height) / 2, offset_y, height - panel_height);
     canvas.round_rect(x + 5, y + 7, panel_width, panel_height, 12, 0x00405068);
     canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00F8FAFD);
     canvas.round_rect(x, y, panel_width, 42, 12, 0x00E4EAF2);
@@ -704,17 +708,17 @@ mod tests {
     fn draws_file_explorer_and_terminal_windows() {
         let mut pixels = vec![0; 1920 * 1080];
         assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
-        assert!(draw_file_explorer_window(&mut pixels, 1920, 1080, 1920, 0));
-        assert!(draw_file_explorer_window(&mut pixels, 1920, 1080, 1920, 3));
-        assert!(draw_terminal_window(&mut pixels, 1920, 1080, 1920, "echo hello", "HELLO"));
-        assert!(!draw_file_explorer_window(&mut pixels, 320, 200, 320, 0));
+        assert!(draw_file_explorer_window(&mut pixels, 1920, 1080, 1920, 0, 0, 0));
+        assert!(draw_file_explorer_window(&mut pixels, 1920, 1080, 1920, 3, 0, 0));
+        assert!(draw_terminal_window(&mut pixels, 1920, 1080, 1920, "echo hello", "HELLO", 0, 0));
+        assert!(!draw_file_explorer_window(&mut pixels, 320, 200, 320, 0, 0, 0));
     }
 
     #[test]
     fn draws_app_window_overlay() {
         let mut pixels = vec![0; 1920 * 1080];
         assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
-        assert!(draw_app_window(&mut pixels, 1920, 1080, 1920, 2));
-        assert!(!draw_app_window(&mut pixels, 1920, 1080, 1920, 0));
+        assert!(draw_app_window(&mut pixels, 1920, 1080, 1920, 2, 0, 0));
+        assert!(!draw_app_window(&mut pixels, 1920, 1080, 1920, 0, 0, 0));
     }
 }
