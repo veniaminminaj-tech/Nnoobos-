@@ -1,0 +1,13 @@
+[package]
+name = "kolibrix-pe-loader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Bounds-checked PE32+ parser for KolibriX x86_64"
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
