@@ -119,6 +119,23 @@ impl Canvas<'_> {
         self.circle(x + width - r - 1, y + height - r - 1, r, color);
     }
 
+    fn glass_rect(&mut self, x: usize, y: usize, width: usize, height: usize, tint: u32, alpha: u32) {
+        let x_end = x.saturating_add(width).min(self.width);
+        let y_end = y.saturating_add(height).min(self.height);
+        if x >= x_end || y >= y_end { return; }
+        for row in y..y_end {
+            for col in x..x_end {
+                let at = row * self.stride + col;
+                let dst = self.pixels[at];
+                let inv = 255 - alpha;
+                let r = (((tint >> 16) & 255) * alpha + ((dst >> 16) & 255) * inv) / 255;
+                let g = (((tint >> 8) & 255) * alpha + ((dst >> 8) & 255) * inv) / 255;
+                let b = ((tint & 255) * alpha + (dst & 255) * inv) / 255;
+                self.pixels[at] = (r << 16) | (g << 8) | b;
+            }
+        }
+    }
+
     fn icon(&mut self, x: usize, y: usize, color: u32, mark: u8) {
         self.rect(x, y, 38, 38, color);
         match mark {
@@ -199,8 +216,6 @@ pub fn draw_desktop_with_wallpaper(
     canvas.rect(24, 23, 6, 6, WHITE);
     canvas.rect(32, 23, 6, 6, WHITE);
     canvas.text(54, 18, "KOLIBRIX", 1, theme.text);
-    canvas.text(142, 18, "DESKTOP   FILES   VIEW   HELP", 1, theme.muted_text);
-    canvas.text(width.saturating_sub(150), 18, "WORKSPACE  1", 1, theme.muted_text);
 
     // Desktop shortcuts aligned along the left edge.
     let icon_x = 28;
@@ -295,10 +310,13 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_y: Option<usize>, theme: &Theme) 
     let bar_width = 72.min(width);
     let bar_x = width - bar_width;
 
-    // Compact dock fixed to the right edge.
-    canvas.rect(bar_x, 42, bar_width, height.saturating_sub(42), theme.taskbar);
-    canvas.rect(bar_x, 42, 1, height.saturating_sub(42), theme.taskbar_border);
-    canvas.rect(bar_x + 1, 42, 1, height.saturating_sub(42), theme.system_bar_border);
+    // Floating translucent glass dock; desktop wallpaper remains visible around it.
+    let dock_top = 50;
+    let dock_height = height.saturating_sub(100);
+    canvas.round_rect(bar_x + 5, dock_top + 3, bar_width - 10, dock_height, 22, 0x00202D42);
+    canvas.glass_rect(bar_x + 5, dock_top, bar_width - 10, dock_height, 0x00B9D8F5, 72);
+    canvas.rect(bar_x + 7, dock_top + 2, bar_width - 14, 1, 0x009ABFE3);
+    canvas.rect(bar_x + 5, dock_top + 22, 1, dock_height.saturating_sub(44), 0x007F9CB9);
 
     // Launcher button at the top.
     canvas.round_rect(bar_x + 12, 56, 48, 48, 12, 0x00263850);
@@ -383,10 +401,11 @@ pub fn draw_app_window(pixels: &mut [u32], width: usize, height: usize, stride: 
     canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00F4F6FA);
     canvas.round_rect(x, y, panel_width, 40, 12, 0x00E4E9F0);
     canvas.rect(x, y + 24, panel_width, 16, 0x00E4E9F0);
-    canvas.circle(x + 20, y + 19, 5, 0x00F26A63);
-    canvas.circle(x + 38, y + 19, 5, 0x00F5C451);
-    canvas.circle(x + 56, y + 19, 5, 0x0057C66B);
-    canvas.text(x + 78, y + 17, title, 1, TEXT);
+    canvas.text(x + 24, y + 17, title, 1, TEXT);
+    // Window controls are grouped at the top-right, not the macOS left side.
+    canvas.circle(x + panel_width - 62, y + 19, 5, 0x00F5C451);
+    canvas.circle(x + panel_width - 42, y + 19, 5, 0x0057C66B);
+    canvas.circle(x + panel_width - 22, y + 19, 5, 0x00F26A63);
     canvas.text(x + 24, y + 82, "APP PLACEHOLDER", 2, TEXT);
     canvas.text(x + 24, y + 116, "NATIVE SERVICES ARE IN DEVELOPMENT", 1, MUTED);
     canvas.text(x + 24, y + 146, "PRESS ESC TO CLOSE", 1, BLUE_DARK);
@@ -410,10 +429,10 @@ pub fn draw_file_explorer_window(
     canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00F8FAFD);
     canvas.round_rect(x, y, panel_width, 42, 12, 0x00E4EAF2);
     canvas.rect(x, y + 24, panel_width, 18, 0x00E4EAF2);
-    canvas.circle(x + 20, y + 20, 5, 0x00F26A63);
-    canvas.circle(x + 38, y + 20, 5, 0x00F5C451);
-    canvas.circle(x + 56, y + 20, 5, 0x0057C66B);
-    canvas.text(x + 78, y + 18, "FILE EXPLORER", 1, TEXT);
+    canvas.text(x + 24, y + 18, "FILE EXPLORER", 1, TEXT);
+    canvas.circle(x + panel_width - 62, y + 20, 5, 0x00F5C451);
+    canvas.circle(x + panel_width - 42, y + 20, 5, 0x0057C66B);
+    canvas.circle(x + panel_width - 22, y + 20, 5, 0x00F26A63);
 
     let folder_names = ["ROOT /", "BOOT", "SYSTEM", "APPS", "USERS", "TMP"];
     let folder_index = (folder as usize).min(folder_names.len() - 1);
@@ -467,10 +486,10 @@ pub fn draw_terminal_window(
     canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00151D29);
     canvas.round_rect(x, y, panel_width, 42, 12, 0x00263343);
     canvas.rect(x, y + 24, panel_width, 18, 0x00263343);
-    canvas.circle(x + 20, y + 20, 5, 0x00F26A63);
-    canvas.circle(x + 38, y + 20, 5, 0x00F5C451);
-    canvas.circle(x + 56, y + 20, 5, 0x0057C66B);
-    canvas.text(x + 78, y + 18, "KOLIBRIX CLI", 1, WHITE);
+    canvas.text(x + 24, y + 18, "KOLIBRIX CLI", 1, WHITE);
+    canvas.circle(x + panel_width - 62, y + 20, 5, 0x00F5C451);
+    canvas.circle(x + panel_width - 42, y + 20, 5, 0x0057C66B);
+    canvas.circle(x + panel_width - 22, y + 20, 5, 0x00F26A63);
     canvas.text(x + 24, y + 76, "NATIVE COMMAND LINE", 1, 0x0088B8E8);
     canvas.text(x + 24, y + 110, "HELP  LS  PWD  WHOAMI  UNAME  VERSION  ECHO  CLEAR", 1, 0x00C2CEDB);
     canvas.text(x + 24, y + 170, "OUTPUT:", 1, 0x0088B8E8);
@@ -519,10 +538,10 @@ pub fn draw_browser_window(
     canvas.round_rect(x, y, panel_width, panel_height, 12, 0x00F8FAFD);
     canvas.round_rect(x, y, panel_width, 42, 12, 0x00E4EAF2);
     canvas.rect(x, y + 24, panel_width, 18, 0x00E4EAF2);
-    canvas.circle(x + 20, y + 20, 5, 0x00F26A63);
-    canvas.circle(x + 38, y + 20, 5, 0x00F5C451);
-    canvas.circle(x + 56, y + 20, 5, 0x0057C66B);
-    canvas.text(x + 78, y + 18, "KOLIBRIX BROWSER", 1, TEXT);
+    canvas.text(x + 24, y + 18, "KOLIBRIX BROWSER", 1, TEXT);
+    canvas.circle(x + panel_width - 62, y + 20, 5, 0x00F5C451);
+    canvas.circle(x + panel_width - 42, y + 20, 5, 0x0057C66B);
+    canvas.circle(x + panel_width - 22, y + 20, 5, 0x00F26A63);
 
     // Browser navigation and address bar.
     canvas.round_rect(x + 16, y + 54, 34, 30, 7, WHITE);
