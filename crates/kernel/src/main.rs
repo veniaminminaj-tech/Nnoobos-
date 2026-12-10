@@ -422,8 +422,8 @@ fn render_desktop_with_pointer(
     let stride = framebuffer.pitch as usize / core::mem::size_of::<u32>();
     let count = match stride.checked_mul(height) { Some(v) => v, None => return false };
     let pixels = unsafe { core::slice::from_raw_parts_mut(framebuffer.address() as *mut u32, count) };
-    // Windows-style taskbar with macOS dock magnification around the live mouse pointer.
-    kolibrix_desktop_core::draw_taskbar_with_hover_and_theme(pixels, width, height, stride, mouse_x, &ASSET_THEME);
+    // Right-side vertical dock with magnification around the live mouse pointer.
+    kolibrix_desktop_core::draw_taskbar_with_hover_and_theme(pixels, width, height, stride, mouse_y, &ASSET_THEME);
     kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, mouse_x, mouse_y, include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba")), 32, 32)
 }
 
@@ -440,18 +440,18 @@ fn power_off() -> ! {
 
 #[cfg(feature = "desktop")]
 fn launch_from_desktop(x: usize, y: usize, width: usize, height: usize, menu_open: &mut bool, active_app: &mut u8, browser_page: &mut u8, explorer_folder: &mut u8, terminal_input: &mut [u8; 64], terminal_input_len: &mut usize) {
-    let bar_y = height.saturating_sub(66);
-    // Windows-style Start control.
-    if y >= bar_y && x <= 42 {
+    let dock_x = width.saturating_sub(72);
+    // Launcher button at the top of the right-side dock.
+    if x >= dock_x && y >= 56 && y <= 104 {
         *menu_open = !*menu_open;
         return;
     }
-    // macOS-like pinned application dock centered on the taskbar.
-    let spacing = 58_usize;
-    let first_center = width.saturating_sub(spacing * 4) / 2;
-    if y >= bar_y && y < height {
-        let index = ((x + spacing / 2).saturating_sub(first_center)) / spacing;
-        if x.abs_diff(first_center + index * spacing) <= 25 && index < 5 {
+    // Five pinned apps are stacked vertically.
+    if x >= dock_x {
+        let first_center = 132_usize;
+        let spacing = 58_usize;
+        let index = ((y + spacing / 2).saturating_sub(first_center)) / spacing;
+        if index < 5 && y.abs_diff(first_center + index * spacing) <= 25 {
             *active_app = match index { 0 => 1, 1 => 2, 2 => 3, 3 => 4, _ => 0 };
             *menu_open = false;
             if *active_app == 1 { *explorer_folder = 0; }
@@ -594,7 +594,7 @@ fn run_desktop_loop() -> ! {
     let mut pointer_background = [0_u32; POINTER_W * POINTER_H];
     set_terminal_output(&mut terminal_output, "TYPE HELP TO LIST COMMANDS");
     mouse_init();
-    serial_write("Desktop: click desktop icons, Start, or pinned taskbar apps to launch.\n");
+    serial_write("Desktop: click desktop icons or the right-side dock to launch apps.\n");
     loop {
         while let Some(byte) = mouse_read_byte() {
             if packet_len == 0 && byte & 0x08 == 0 { continue; }
@@ -634,7 +634,7 @@ fn run_desktop_loop() -> ! {
                         .and_then(|r| r.framebuffers().first().map(|f| (f.width as usize, f.height as usize)))
                         .unwrap_or((800, 600));
                     if active_app == 0 {
-                        // All app launching is mouse-driven: desktop icons, Start menu and taskbar dock.
+                        // All app launching is mouse-driven: desktop icons and the right-side dock.
                         launch_from_desktop(mouse_x, mouse_y, w, h, &mut menu_open, &mut active_app, &mut browser_page, &mut explorer_folder, &mut terminal_input, &mut terminal_input_len);
                     } else {
                         // Every app window uses the same centered title bar and macOS traffic-light controls.
