@@ -188,6 +188,7 @@ pub fn draw_desktop_with_wallpaper(
     } else {
         // No generated wallpaper: the supplied image is mandatory.
         return false;
+    }
 
     // KolibriX dark system bar.
     canvas.rect(0, 0, width, 42, theme.system_bar);
