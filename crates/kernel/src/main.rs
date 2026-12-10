@@ -258,7 +258,7 @@ fn draw_boot_desktop() -> bool {
 include!(concat!(env!("OUT_DIR"), "/default_theme.rs"));
 
 #[cfg(feature = "desktop")]
-fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_folder: u8, terminal_input: &str, terminal_output: &str) -> bool {
+fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_folder: u8, terminal_input: &str, terminal_output: &str, window_x_offset: isize, window_y_offset: isize) -> bool {
     let Some(response) = FRAMEBUFFER_REQUEST.response() else {
         return false;
     };
@@ -292,10 +292,10 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
         kolibrix_desktop_core::draw_start_menu(buffer, width, height, stride);
     }
     match active_app {
-        1 => { kolibrix_desktop_core::draw_file_explorer_window(buffer, width, height, stride, explorer_folder); }
-        2 => { kolibrix_desktop_core::draw_terminal_window(buffer, width, height, stride, terminal_input, terminal_output); }
-        4 => { kolibrix_desktop_core::draw_browser_window(buffer, width, height, stride, browser_page); }
-        3 => { kolibrix_desktop_core::draw_app_window(buffer, width, height, stride, active_app); }
+        1 => { kolibrix_desktop_core::draw_file_explorer_window(buffer, width, height, stride, explorer_folder, window_x_offset, window_y_offset); }
+        2 => { kolibrix_desktop_core::draw_terminal_window(buffer, width, height, stride, terminal_input, terminal_output, window_x_offset, window_y_offset); }
+        4 => { kolibrix_desktop_core::draw_browser_window(buffer, width, height, stride, browser_page, window_x_offset, window_y_offset); }
+        3 => { kolibrix_desktop_core::draw_app_window(buffer, width, height, stride, active_app, window_x_offset, window_y_offset); }
         _ => {}
     }
     true
@@ -303,7 +303,7 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
 
 #[cfg(feature = "desktop")]
 fn draw_native_desktop() -> bool {
-    render_desktop(false, 0, 0, 0, "", "TYPE HELP TO LIST COMMANDS")
+    render_desktop(false, 0, 0, 0, "", "TYPE HELP TO LIST COMMANDS", 0, 0)
 }
 
 #[cfg(feature = "desktop")]
@@ -410,9 +410,9 @@ fn mouse_read_byte() -> Option<u8> {
 #[cfg(feature = "desktop")]
 fn render_desktop_with_pointer(
     menu_open: bool, active_app: u8, browser_page: u8, explorer_folder: u8,
-    terminal_input: &str, terminal_output: &str, mouse_x: usize, mouse_y: usize,
+    terminal_input: &str, terminal_output: &str, mouse_x: usize, mouse_y: usize, window_x_offset: isize, window_y_offset: isize,
 ) -> bool {
-    if !render_desktop(menu_open, active_app, browser_page, explorer_folder, terminal_input, terminal_output) {
+    if !render_desktop(menu_open, active_app, browser_page, explorer_folder, terminal_input, terminal_output, window_x_offset, window_y_offset) {
         return false;
     }
     let Some(response) = FRAMEBUFFER_REQUEST.response() else { return false; };
@@ -587,6 +587,9 @@ fn run_desktop_loop() -> ! {
     let mut packet = [0_u8; 3];
     let mut packet_len = 0_usize;
     let mut left_was_down = false;
+    let mut dragging_window = false;
+    let mut window_x_offset = 0_isize;
+    let mut window_y_offset = 0_isize;
     // Render once at startup, then only after actual input/state changes.
     // Repainting the entire 1920x1080 framebuffer in the polling loop caused
     // unnecessary tearing/flicker and saturated the emulated CPU.
@@ -620,12 +623,18 @@ fn run_desktop_loop() -> ! {
                 mouse_x = (mouse_x as isize + dx).clamp(0, max_x) as usize;
                 mouse_y = (mouse_y as isize - dy).clamp(0, max_y) as usize;
                 if mouse_x != old_mouse_x || mouse_y != old_mouse_y {
+                    if dragging_window {
+                        window_x_offset += mouse_x as isize - old_mouse_x as isize;
+                        window_y_offset += mouse_y as isize - old_mouse_y as isize;
+                        needs_redraw = true;
+                    }
                     update_pointer_only(
                         mouse_x, mouse_y, old_mouse_x, old_mouse_y,
                         &mut pointer_background,
                     );
                 }
                 let left_down = flags & 1 != 0;
+                if !left_down { dragging_window = false; }
                 if left_down != left_was_down {
                     needs_redraw = true;
                 }
@@ -644,21 +653,28 @@ fn run_desktop_loop() -> ! {
                             4 => (700_usize.min(w.saturating_sub(40)), 420_usize.min(h.saturating_sub(90))),
                             _ => (440_usize.min(w.saturating_sub(60)), 250_usize.min(h.saturating_sub(80))),
                         };
-                        let wx = (w - panel_width) / 2;
-                        let wy = (h - panel_height) / 2;
-                        if mouse_x >= wx + 10 && mouse_x <= wx + 30
-                            && mouse_y >= wy + 10 && mouse_y <= wy + 30 {
+                        let wx = ((w - panel_width) / 2) as isize + window_x_offset;
+                        let wy = ((h - panel_height) / 2) as isize + window_y_offset;
+                        let local_x = mouse_x as isize - wx;
+                        let local_y = mouse_y as isize - wy;
+                        if local_y >= 0 && local_y <= 40 && local_x >= panel_width as isize - 72 && local_x <= panel_width as isize - 10 {
+                            // The red control remains at the top-right.
                             active_app = 0;
                             menu_open = false;
+                            window_x_offset = 0;
+                            window_y_offset = 0;
+                        } else if local_y >= 0 && local_y <= 42 && local_x >= 0 && local_x < panel_width as isize {
+                            // Drag any app window by its title bar.
+                            dragging_window = true;
                         } else if active_app == 1 {
                             // Click the Explorer sidebar to change folders; no number-key shortcuts.
-                            if mouse_x >= wx + 22 && mouse_x <= wx + 160
-                                && mouse_y >= wy + 149 && mouse_y < wy + 154 + 6 * 30 {
-                                explorer_folder = ((mouse_y - wy - 149) / 30).min(5) as u8;
+                            if local_x >= 22 && local_x <= 160
+                                && local_y >= 149 && local_y < 154 + 6 * 30 {
+                                explorer_folder = ((local_y - 149) / 30).min(5) as u8;
                             } else if explorer_folder == 0
-                                && mouse_x >= wx + 188 && mouse_x < wx + panel_width - 16
-                                && mouse_y >= wy + 168 && mouse_y < wy + 176 + 5 * 34 {
-                                explorer_folder = (((mouse_y - wy - 168) / 34) + 1).min(5) as u8;
+                                && local_x >= 188 && local_x < panel_width as isize - 16
+                                && local_y >= 168 && local_y < 176 + 5 * 34 {
+                                explorer_folder = (((local_y - 168) / 34) + 1).min(5) as u8;
                             }
                         }
                     }
@@ -692,7 +708,7 @@ fn run_desktop_loop() -> ! {
         let input = core::str::from_utf8(&terminal_input[..terminal_input_len]).unwrap_or("");
         let output = core::str::from_utf8(&terminal_output).unwrap_or("").trim_end_matches('\0');
         if needs_redraw {
-            render_desktop(menu_open, active_app, browser_page, explorer_folder, input, output);
+            render_desktop(menu_open, active_app, browser_page, explorer_folder, input, output, window_x_offset, window_y_offset);
             let Some(framebuffer) = FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first()) else { halt(); };
             let width = framebuffer.width as usize;
             let height = framebuffer.height as usize;
