@@ -186,19 +186,8 @@ pub fn draw_desktop_with_wallpaper(
             }
         }
     } else {
-        // Safe built-in aurora gradient fallback for builds without the image asset.
-        let bands = [
-            theme.wallpaper_top, theme.wallpaper_upper, theme.wallpaper_upper, theme.wallpaper_middle,
-            theme.wallpaper_middle, theme.wallpaper_middle, theme.wallpaper_upper, theme.wallpaper_lower,
-        ];
-        for (index, color) in bands.iter().enumerate() {
-            let y = index * height / bands.len();
-            let next = (index + 1) * height / bands.len();
-            canvas.rect(0, y, width, next.saturating_sub(y), *color);
-        }
-        canvas.circle(width.saturating_mul(3) / 4, height / 3, height.min(width) / 3, theme.wallpaper_glow);
-        canvas.circle(width.saturating_mul(3) / 4 + 18, height / 3 + 12, height.min(width) / 4, theme.wallpaper_glow_secondary);
-    }
+        // No generated wallpaper: the supplied image is mandatory.
+        return false;
 
     // KolibriX dark system bar.
     canvas.rect(0, 0, width, 42, theme.system_bar);
@@ -507,17 +496,21 @@ pub fn draw_terminal_window(
 
 
 /// Draw a simple high-contrast desktop mouse pointer.
-pub fn draw_mouse_pointer(pixels: &mut [u32], width: usize, height: usize, stride: usize, x: usize, y: usize) -> bool {
+pub fn draw_mouse_pointer_rgba(pixels: &mut [u32], width: usize, height: usize, stride: usize, x: usize, y: usize, rgba: &[u8], cw: usize, ch: usize) -> bool {
     if !valid_buffer(pixels.len(), width, height, stride) { return false; }
-    let mut canvas = Canvas { pixels, width, height, stride };
-    for offset in 0..14 {
-        canvas.rect(x, y + offset, 2, 1, 0x00000000);
-        canvas.rect(x + offset / 2, y + offset, 2, 1, 0x00000000);
-    }
-    for offset in 1..13 {
-        canvas.rect(x + 1, y + offset, 1, 1, WHITE);
-        canvas.rect(x + offset / 2 + 1, y + offset, 1, 1, WHITE);
-    }
+    let Some(required) = cw.checked_mul(ch).and_then(|v| v.checked_mul(4)) else { return false; };
+    if cw == 0 || ch == 0 || rgba.len() < required { return false; }
+    for cy in 0..ch { for cx in 0..cw {
+        let dx=x.saturating_add(cx); let dy=y.saturating_add(cy);
+        if dx>=width || dy>=height { continue; }
+        let at=(cy*cw+cx)*4; let alpha=rgba[at+3] as u32;
+        if alpha==0 { continue; }
+        let dst=pixels[dy*stride+dx]; let inv=255-alpha;
+        let r=(rgba[at] as u32*alpha+((dst>>16)&255)*inv)/255;
+        let g=(rgba[at+1] as u32*alpha+((dst>>8)&255)*inv)/255;
+        let b=(rgba[at+2] as u32*alpha+(dst&255)*inv)/255;
+        pixels[dy*stride+dx]=(r<<16)|(g<<8)|b;
+    }}
     true
 }
 
