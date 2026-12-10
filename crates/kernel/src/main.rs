@@ -569,7 +569,6 @@ fn update_pointer_only(
         }
     }
 }
-}
 
 #[cfg(feature = "desktop")]
 fn run_desktop_loop() -> ! {
