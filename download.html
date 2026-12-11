@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d1d">
+  <title>KolibriX — Завантаження</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080d1d;--panel:rgba(20,31,58,.72);--line:rgba(180,205,255,.16);--text:#f4f7ff;--muted:#aab8d4;--blue:#75baff;--cyan:#79e2ed}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:radial-gradient(ellipse at 18% 12%,#284b7c 0,transparent 38%),radial-gradient(ellipse at 85% 78%,#392c72 0,transparent 42%),linear-gradient(145deg,#070b18,#101a35 58%,#080d1d);display:grid;place-items:center;padding:28px}
+    .wrap{width:min(920px,100%)}.top{display:flex;align-items:center;gap:13px;margin-bottom:34px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#8bd8ff,#6678ef);display:grid;place-items:center;color:#071326;font-weight:900;font-size:21px;box-shadow:0 8px 30px #4d8dff55}.brand{font-weight:750;letter-spacing:.04em}.brand small{display:block;color:var(--muted);font-weight:500;letter-spacing:0;margin-top:2px}
+    .hero{padding:clamp(26px,6vw,58px);border:1px solid var(--line);border-radius:30px;background:linear-gradient(135deg,rgba(27,43,76,.82),rgba(12,19,39,.72));backdrop-filter:blur(22px);box-shadow:0 30px 100px #0008;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:330px;height:330px;border-radius:50%;right:-120px;top:-150px;background:#6bbaff22;filter:blur(12px);pointer-events:none}
+    .eyebrow{color:var(--cyan);font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:800}h1{font-size:clamp(38px,7vw,66px);line-height:1.02;letter-spacing:-.055em;margin:14px 0}p{color:var(--muted);line-height:1.7;max-width:660px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:28px 0 12px}.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 20px;border-radius:14px;text-decoration:none;font-weight:750;transition:.18s}.primary{background:linear-gradient(110deg,#8bd8ff,#91a5ff);color:#071326;box-shadow:0 10px 30px #6aaaff35}.secondary{border:1px solid var(--line);color:var(--text);background:#ffffff09}.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}.card{padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}.card h2{font-size:17px;margin:0 0 8px}.card p{font-size:14px;margin:0}.tag{display:inline-block;margin-top:14px;color:#b9dfff;background:#6baeff18;border:1px solid #6baeff35;border-radius:99px;padding:5px 10px;font-size:11px;font-weight:700}
+    .note{font-size:12px;margin-top:22px;color:#93a4c3}.note a{color:#b9dcff}.footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#8292b0;font-size:12px;margin:18px 4px}
+    @media(max-width:620px){body{padding:16px}.grid{grid-template-columns:1fr}.hero{border-radius:22px}.actions .btn{width:100%}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top"><div class="logo">K</div><div class="brand">KOLIBRIX<small>Native operating system</small></div></header>
+    <section class="hero">
+      <div class="eyebrow">Independent Rust OS project</div>
+      <h1>Твоя система.<br>Твій простір.</h1>
+      <p>KolibriX — незалежна операційна система з власним ядром на Rust, графічним середовищем Desktop та консольним режимом CLI. Образи збираються автоматично через GitHub Actions.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/veniaminminaj-tech/Nnoobos-/actions">↓ Відкрити завантаження збірки</a>
+        <a class="btn secondary" href="https://github.com/veniaminminaj-tech/Nnoobos-">Переглянути GitHub ↗</a>
+      </div>
+      <div class="grid">
+        <article class="card"><h2>KolibriX Desktop</h2><p>Графічний інтерфейс з Aurora-шпалерами, верхньою панеллю та нижнім Dock.</p><span class="tag">Desktop edition</span></article>
+        <article class="card"><h2>KolibriX CLI</h2><p>Легка консольна редакція для запуску та тестування базового ядра.</p><span class="tag">CLI edition</span></article>
+      </div>
+      <p class="note">Щоб завантажити ISO: відкрий останню успішну збірку в Actions, прокрути до розділу <b>Artifacts</b> і натисни на архів KolibriX. Якщо збірка ще виконується або завершилася помилкою, дочекайся наступної успішної збірки. Наявність ISO не означає, що всі заплановані драйвери та функції вже реалізовані.</p>
+    </section>
+    <footer class="footer"><span>KolibriX • Development build</span><span>© KolibriX Project</span></footer>
+  </main>
+</body>
+</html>
