@@ -276,14 +276,14 @@ pub fn draw_desktop_with_wallpaper(
 }
 
 /// Redraw the right-side vertical dock with icon magnification around the pointer.
-pub fn draw_taskbar_with_hover(pixels: &mut [u32], width: usize, height: usize, stride: usize, pointer_x: usize) -> bool {
+pub fn draw_taskbar_with_hover(pixels: &mut [u32], width: usize, height: usize, stride: usize, pointer_y: usize) -> bool {
     draw_taskbar_with_hover_and_theme(pixels, width, height, stride, pointer_y, &BUILTIN_THEME)
 }
 
 /// Redraw the taskbar using the selected asset theme.
 pub fn draw_taskbar_with_hover_and_theme(
     pixels: &mut [u32], width: usize, height: usize, stride: usize,
-    pointer_y: usize, theme: &Theme,
+    pointer_x: usize, theme: &Theme,
 ) -> bool {
     if !valid_buffer(pixels.len(), width, height, stride) { return false; }
     let mut canvas = Canvas { pixels, width, height, stride };
