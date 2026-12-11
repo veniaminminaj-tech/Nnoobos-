@@ -71,7 +71,7 @@ def parse_ani(data: bytes) -> tuple[list[Image.Image], list[int]]:
         if tag == b"anih":
             if len(body) < 36:
                 raise ValueError("truncated ANI header")
-            _, declared_frames, _, _, _, _, default_rate, _ = struct.unpack_from("<9I", body)
+            _, declared_frames, _, _, _, _, _, default_rate, _ = struct.unpack_from("<9I", body)
         elif tag == b"rate":
             if len(body) % 4:
                 raise ValueError("invalid ANI rate table")
