@@ -214,7 +214,7 @@ pub fn draw_desktop_with_wallpaper(
     let icon_x = 34;
     let icon_rows = [48, 166, 284, 402, 520];
     let icon_colors = [0x006BCBFF, 0x003AA9F5, 0x00EAF6FF, 0x002D477D, 0x003B9CEB];
-    for (index, y) in icon_rows.iter().enumerate() {
+    for (index, &y) in icon_rows.iter().enumerate() {
         let color = icon_colors[index];
         canvas.round_rect(icon_x + 2, y + 3, 58, 58, 14, 0x00303F67);
         canvas.round_rect(icon_x, y, 58, 58, 14, color);
