@@ -430,7 +430,7 @@ jobs:
 
           qemu = subprocess.Popen([
               "qemu-system-x86_64", "-M", "pc", "-m", "512M",
-              " -cdrom", "kolibrix.iso", "-boot", "order=d",
+              "-cdrom", "kolibrix.iso", "-boot", "order=d",
               "-display", "none", "-serial", f"file:{serial_log}",
               "-monitor", f"unix:{monitor_path},server=on,wait=off",
               "-no-reboot", "-no-shutdown",
