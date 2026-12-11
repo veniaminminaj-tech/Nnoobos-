@@ -170,6 +170,8 @@ pub fn draw_desktop_with_theme(
 }
 
 /// Draw the desktop with an optional RGB565 wallpaper decoded at build time.
+// The framebuffer and wallpaper dimensions are intentionally explicit at this low-level API.
+#[allow(clippy::too_many_arguments)]
 pub fn draw_desktop_with_wallpaper(
     pixels: &mut [u32], width: usize, height: usize, stride: usize, theme: &Theme,
     wallpaper: &[u8], wallpaper_width: usize, wallpaper_height: usize,
@@ -474,6 +476,8 @@ pub fn draw_file_explorer_window(
 }
 
 /// Draw the native keyboard-driven CLI terminal window.
+// The rendering API receives the framebuffer, terminal content, and window position separately.
+#[allow(clippy::too_many_arguments)]
 pub fn draw_terminal_window(
     pixels: &mut [u32], width: usize, height: usize, stride: usize,
     input: &str, output: &str, offset_x: isize, offset_y: isize,
@@ -507,6 +511,8 @@ pub fn draw_terminal_window(
 
 
 /// Draw a simple high-contrast desktop mouse pointer.
+// Pointer bitmap dimensions and screen coordinates are independent inputs.
+#[allow(clippy::too_many_arguments)]
 pub fn draw_mouse_pointer_rgba(pixels: &mut [u32], width: usize, height: usize, stride: usize, x: usize, y: usize, rgba: &[u8], cw: usize, ch: usize) -> bool {
     if !valid_buffer(pixels.len(), width, height, stride) { return false; }
     let Some(required) = cw.checked_mul(ch).and_then(|v| v.checked_mul(4)) else { return false; };
