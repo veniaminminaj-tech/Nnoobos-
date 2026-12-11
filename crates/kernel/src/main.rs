@@ -304,13 +304,13 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
 
 #[cfg(feature = "desktop")]
 fn draw_dock_app_icons(pixels: &mut [u32], width: usize, height: usize, stride: usize) {
-    let dock_width = 920.min(width.saturating_sub(32));
-    let dock_x = (width - dock_width) / 2;
+    let dock_width = width.saturating_sub(28);
+    let dock_x = 14;
     let dock_y = height.saturating_sub(108);
     for (center_x, asset) in [
-        (dock_x + 250, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba"))),
-        (dock_x + 370, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba"))),
-        (dock_x + 490, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba"))),
+        (dock_x + dock_width * 38 / 100, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba"))),
+        (dock_x + dock_width * 47 / 100, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba"))),
+        (dock_x + dock_width * 56 / 100, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba"))),
     ] {
         kolibrix_desktop_core::draw_mouse_pointer_rgba(
             pixels, width, height, stride, center_x.saturating_sub(16), dock_y + 32,
@@ -458,15 +458,15 @@ fn power_off() -> ! {
 
 #[cfg(feature = "desktop")]
 fn launch_from_desktop(x: usize, y: usize, width: usize, height: usize, menu_open: &mut bool, active_app: &mut u8, browser_page: &mut u8, explorer_folder: &mut u8, terminal_input: &mut [u8; 64], terminal_input_len: &mut usize) {
-    let dock_width = 650.min(width.saturating_sub(32));
-    let dock_x = (width - dock_width) / 2;
-    let dock_y = height.saturating_sub(100);
+    let dock_width = width.saturating_sub(28);
+    let dock_x = 14;
+    let dock_y = height.saturating_sub(112);
     if y >= dock_y && x >= dock_x && x < dock_x + dock_width {
         if x < dock_x + 82 {
             *menu_open = !*menu_open;
             return;
         }
-        let centers = [dock_x + 250, dock_x + 370, dock_x + 490, dock_x + 610];
+        let centers = [dock_x + dock_width * 38 / 100, dock_x + dock_width * 47 / 100, dock_x + dock_width * 56 / 100, dock_x + dock_width * 65 / 100];
         for (index, center) in centers.iter().enumerate() {
             if x.abs_diff(*center) <= 28 {
                 *active_app = match index { 0 => 1, 1 => 2, 2 => 4, _ => 3 };
