@@ -243,7 +243,10 @@ mod tests {
     #[test]
     fn rejects_truncated_section_data() {
         let mut bytes = minimal_pe();
-        bytes.truncate(0x1f0);
+        // Keep the headers and section table intact, but truncate section payload.
+        let optional = 0x84 + 20;
+        bytes[optional + 60..optional + 64].copy_from_slice(&0x1B0u32.to_le_bytes());
+        bytes.truncate(0x1F0);
         assert_eq!(parse_pe32_plus(&bytes), Err(PeError::SectionTableOutOfBounds));
     }
 }
