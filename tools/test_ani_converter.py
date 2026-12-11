@@ -14,7 +14,7 @@ from ani_to_kxan import convert, parse_ani
 
 
 def chunk(tag: bytes, body: bytes) -> bytes:
-    return tag + struct.pack("<I", len(body)) + body + (b"\\0" if len(body) & 1 else b"")
+    return tag + struct.pack("<I", len(body)) + body + (b"\0" if len(body) & 1 else b"")
 
 
 def make_cur(color: tuple[int, int, int, int]) -> bytes:
