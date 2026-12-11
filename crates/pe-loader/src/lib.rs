@@ -227,7 +227,8 @@ mod tests {
 
     #[test]
     fn parses_x64_pe32_plus_headers() {
-        let image = parse_pe32_plus(&minimal_pe()).unwrap();
+        let bytes = minimal_pe();
+        let image = parse_pe32_plus(&bytes).unwrap();
         assert_eq!(image.entry_point_rva, 0x1000);
         assert_eq!(image.image_base, 0x140000000);
         assert_eq!(image.sections.len(), 1);
