@@ -583,6 +583,20 @@ fn update_pointer_only(
 }
 
 #[cfg(feature = "desktop")]
+fn wait_for_vertical_retrace() {
+    // Synchronize full-frame updates with the VGA vertical blank interval.
+    // Bound both waits: some framebuffer devices do not expose VGA retrace.
+    for _ in 0..100_000 {
+        if unsafe { inb(0x3DA) } & 0x08 == 0 { break; }
+        core::hint::spin_loop();
+    }
+    for _ in 0..100_000 {
+        if unsafe { inb(0x3DA) } & 0x08 != 0 { break; }
+        core::hint::spin_loop();
+    }
+}
+
+#[cfg(feature = "desktop")]
 fn run_desktop_loop() -> ! {
     let mut menu_open = false;
     let mut active_app = 0_u8;
@@ -727,6 +741,8 @@ fn run_desktop_loop() -> ! {
         let input = core::str::from_utf8(&terminal_input[..terminal_input_len]).unwrap_or("");
         let output = core::str::from_utf8(&terminal_output).unwrap_or("").trim_end_matches('\0');
         if needs_redraw {
+            // Avoid visible tearing when the full desktop or a window is repainted.
+            wait_for_vertical_retrace();
             render_desktop(menu_open, active_app, browser_page, explorer_folder, input, output, window_x_offset, window_y_offset);
             let Some(framebuffer) = FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first()) else { halt(); };
             let width = framebuffer.width as usize;
