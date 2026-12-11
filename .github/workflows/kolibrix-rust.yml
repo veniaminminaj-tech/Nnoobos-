@@ -10,6 +10,7 @@ on:
       - ".cargo/**"
       - "crates/**"
       - "assets/**"
+      - "tools/**"
       - "boot/**"
       - "kernel/**"
       - ".github/workflows/kolibrix-rust.yml"
@@ -19,6 +20,7 @@ on:
       - "rust-toolchain.toml"
       - ".cargo/**"
       - "crates/**"
+      - "tools/**"
       - ".github/workflows/kolibrix-rust.yml"
   workflow_dispatch:
 
@@ -39,6 +41,8 @@ jobs:
         with:
           components: rustfmt, clippy
           targets: x86_64-unknown-linux-gnu
+      - name: Validate ANI cursor converter syntax
+        run: python3 -m py_compile tools/ani_to_kxan.py
       - name: Format Rust
         run: cargo fmt --all
       - name: Test host crates
