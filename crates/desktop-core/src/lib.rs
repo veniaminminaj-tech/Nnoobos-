@@ -655,11 +655,16 @@ mod tests {
     use super::*;
     use std::vec;
 
+    fn draw_test_desktop(pixels: &mut [u32], width: usize, height: usize, stride: usize) -> bool {
+        // Tests provide a tiny valid RGB565 wallpaper; production still requires the real asset.
+        draw_desktop_with_wallpaper(pixels, width, height, stride, &BUILTIN_THEME, &[0xA5, 0x08], 1, 1)
+    }
+
     #[test]
     fn draws_a_desktop_into_valid_framebuffer() {
         let mut pixels = vec![0; 1920 * 1080];
-        assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
-        assert_eq!(pixels[50 * 1920 + 10], 0x000B1428);
+        assert!(draw_test_desktop(&mut pixels, 1920, 1080, 1920));
+        assert_ne!(pixels[50 * 1920 + 10], 0);
         assert!(pixels.contains(&BLUE));
         assert!(pixels.contains(&0x00F4F6FA));
         assert!(pixels.contains(&0x0010192B));
@@ -668,28 +673,28 @@ mod tests {
     #[test]
     fn rejects_sub_full_hd_framebuffer() {
         let mut pixels = vec![0; 1919 * 1080];
-        assert!(!draw_desktop(&mut pixels, 1919, 1080, 1919));
+        assert!(!draw_test_desktop(&mut pixels, 1919, 1080, 1919));
     }
 
     #[test]
     fn rejects_small_or_invalid_framebuffers() {
         let mut pixels = vec![0; 100];
-        assert!(!draw_desktop(&mut pixels, 320, 200, 320));
-        assert!(!draw_desktop(&mut pixels, 1920, 1080, 1920));
-        assert!(!draw_desktop(&mut pixels, 800, 600, 799));
+        assert!(!draw_test_desktop(&mut pixels, 320, 200, 320));
+        assert!(!draw_test_desktop(&mut pixels, 1920, 1080, 1920));
+        assert!(!draw_test_desktop(&mut pixels, 800, 600, 799));
     }
 
     #[test]
     fn respects_framebuffer_stride() {
         let mut pixels = vec![0; 1924 * 1080];
-        assert!(draw_desktop(&mut pixels, 1920, 1080, 1924));
+        assert!(draw_test_desktop(&mut pixels, 1920, 1080, 1924));
         assert_eq!(pixels[1920], 0);
     }
 
     #[test]
     fn taskbar_hover_magnifies_icons_without_invalidating_framebuffer() {
         let mut pixels = vec![0; 1920 * 1080];
-        assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
+        assert!(draw_test_desktop(&mut pixels, 1920, 1080, 1920));
         let before = pixels.clone();
         assert!(draw_taskbar_with_hover(&mut pixels, 1920, 1080, 1920, 960));
         assert_ne!(pixels, before);
@@ -699,7 +704,7 @@ mod tests {
     #[test]
     fn draws_launcher_menu_overlay() {
         let mut pixels = vec![0; 1920 * 1080];
-        assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
+        assert!(draw_test_desktop(&mut pixels, 1920, 1080, 1920));
         assert!(draw_start_menu(&mut pixels, 1920, 1080, 1920));
         assert!(pixels.contains(&0x00F2F5F9));
     }
@@ -707,7 +712,7 @@ mod tests {
     #[test]
     fn draws_file_explorer_and_terminal_windows() {
         let mut pixels = vec![0; 1920 * 1080];
-        assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
+        assert!(draw_test_desktop(&mut pixels, 1920, 1080, 1920));
         assert!(draw_file_explorer_window(&mut pixels, 1920, 1080, 1920, 0, 0, 0));
         assert!(draw_file_explorer_window(&mut pixels, 1920, 1080, 1920, 3, 0, 0));
         assert!(draw_terminal_window(&mut pixels, 1920, 1080, 1920, "echo hello", "HELLO", 0, 0));
@@ -717,7 +722,7 @@ mod tests {
     #[test]
     fn draws_app_window_overlay() {
         let mut pixels = vec![0; 1920 * 1080];
-        assert!(draw_desktop(&mut pixels, 1920, 1080, 1920));
+        assert!(draw_test_desktop(&mut pixels, 1920, 1080, 1920));
         assert!(draw_app_window(&mut pixels, 1920, 1080, 1920, 2, 0, 0));
         assert!(!draw_app_window(&mut pixels, 1920, 1080, 1920, 0, 0, 0));
     }

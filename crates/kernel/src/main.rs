@@ -729,7 +729,7 @@ fn run_desktop_loop() -> ! {
             // Keep the taskbar static between full UI redraws; cursor motion
             // is handled by the small dirty-rectangle path above.
             save_pointer_background(pixels, stride, width, height, mouse_x, mouse_y, &mut pointer_background);
-            kolibrix_desktop_core::draw_mouse_pointer(pixels, width, height, stride, mouse_x, mouse_y);
+            kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, mouse_x, mouse_y, include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba")), 32, 32);
             needs_redraw = false;
         }
         core::hint::spin_loop();
