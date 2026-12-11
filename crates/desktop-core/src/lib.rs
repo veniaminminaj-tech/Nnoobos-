@@ -651,7 +651,7 @@ mod tests {
         assert!(draw_test_desktop(&mut pixels, 1920, 1080, 1920));
         assert_ne!(pixels[50 * 1920 + 10], 0);
         assert!(pixels.contains(&0x006BCBFF));
-        assert!(pixels.contains(&0x00F4F6FA));
+        assert!(pixels.contains(&0x00081429));
         assert!(pixels.contains(&0x0010192B));
     }
 
