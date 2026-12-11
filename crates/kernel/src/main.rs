@@ -304,14 +304,20 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
 
 #[cfg(feature = "desktop")]
 fn draw_dock_app_icons(pixels: &mut [u32], width: usize, height: usize, stride: usize) {
-    let dock_x = width.saturating_sub(72);
-    // Artwork is part of the dock render, not the mouse-cursor render.
-    // This makes the icons visible on the first frame and after every hover redraw.
-    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 116, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba")), 32, 32);
-    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 174, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba")), 32, 32);
-    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 290, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba")), 32, 32);
+    let dock_width = 650.min(width.saturating_sub(32));
+    let dock_x = (width - dock_width) / 2;
+    let dock_y = height.saturating_sub(100);
+    for (center_x, asset) in [
+        (dock_x + 190, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba"))),
+        (dock_x + 280, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba"))),
+        (dock_x + 370, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba"))),
+    ] {
+        kolibrix_desktop_core::draw_mouse_pointer_rgba(
+            pixels, width, height, stride, center_x.saturating_sub(16), dock_y + 28,
+            asset, 32, 32,
+        );
+    }
 }
-
 #[cfg(feature = "desktop")]
 fn draw_native_desktop() -> bool {
     render_desktop(false, 0, 0, 0, "", "TYPE HELP TO LIST COMMANDS", 0, 0)
@@ -434,7 +440,7 @@ fn render_desktop_with_pointer(
     let count = match stride.checked_mul(height) { Some(v) => v, None => return false };
     let pixels = unsafe { core::slice::from_raw_parts_mut(framebuffer.address() as *mut u32, count) };
     // Repaint the dock's app artwork after hover magnification redraws its background.
-    kolibrix_desktop_core::draw_taskbar_with_hover_and_theme(pixels, width, height, stride, mouse_y, &ASSET_THEME);
+    kolibrix_desktop_core::draw_taskbar_with_hover_and_theme(pixels, width, height, stride, mouse_x, &ASSET_THEME);
     draw_dock_app_icons(pixels, width, height, stride);
     kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, mouse_x, mouse_y, include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba")), 32, 32)
 }
@@ -452,23 +458,24 @@ fn power_off() -> ! {
 
 #[cfg(feature = "desktop")]
 fn launch_from_desktop(x: usize, y: usize, width: usize, height: usize, menu_open: &mut bool, active_app: &mut u8, browser_page: &mut u8, explorer_folder: &mut u8, terminal_input: &mut [u8; 64], terminal_input_len: &mut usize) {
-    let dock_x = width.saturating_sub(72);
-    // Launcher button at the top of the right-side dock.
-    if x >= dock_x && y >= 56 && y <= 104 {
-        *menu_open = !*menu_open;
-        return;
-    }
-    // Five pinned apps are stacked vertically.
-    if x >= dock_x {
-        let first_center = 132_usize;
-        let spacing = 58_usize;
-        let index = ((y + spacing / 2).saturating_sub(first_center)) / spacing;
-        if index < 5 && y.abs_diff(first_center + index * spacing) <= 25 {
-            *active_app = match index { 0 => 1, 1 => 2, 2 => 3, 3 => 4, _ => 0 };
-            *menu_open = false;
-            if *active_app == 1 { *explorer_folder = 0; }
-            if *active_app == 2 { terminal_input.fill(0); *terminal_input_len = 0; }
-            if *active_app == 4 { *browser_page = 0; }
+    let dock_width = 650.min(width.saturating_sub(32));
+    let dock_x = (width - dock_width) / 2;
+    let dock_y = height.saturating_sub(100);
+    if y >= dock_y && x >= dock_x && x < dock_x + dock_width {
+        if x < dock_x + 82 {
+            *menu_open = !*menu_open;
+            return;
+        }
+        let centers = [dock_x + 190, dock_x + 280, dock_x + 370, dock_x + 460];
+        for (index, center) in centers.iter().enumerate() {
+            if x.abs_diff(*center) <= 28 {
+                *active_app = match index { 0 => 1, 1 => 2, 2 => 4, _ => 3 };
+                *menu_open = false;
+                if *active_app == 1 { *explorer_folder = 0; }
+                if *active_app == 2 { terminal_input.fill(0); *terminal_input_len = 0; }
+                if *active_app == 4 { *browser_page = 0; }
+                return;
+            }
         }
         return;
     }

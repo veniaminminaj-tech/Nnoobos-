@@ -276,7 +276,7 @@ pub fn draw_desktop_with_wallpaper(
 }
 
 /// Redraw the right-side vertical dock with icon magnification around the pointer.
-pub fn draw_taskbar_with_hover(pixels: &mut [u32], width: usize, height: usize, stride: usize, pointer_y: usize) -> bool {
+pub fn draw_taskbar_with_hover(pixels: &mut [u32], width: usize, height: usize, stride: usize, pointer_x: usize) -> bool {
     draw_taskbar_with_hover_and_theme(pixels, width, height, stride, pointer_y, &BUILTIN_THEME)
 }
 
@@ -287,58 +287,68 @@ pub fn draw_taskbar_with_hover_and_theme(
 ) -> bool {
     if !valid_buffer(pixels.len(), width, height, stride) { return false; }
     let mut canvas = Canvas { pixels, width, height, stride };
-    draw_taskbar(&mut canvas, Some(pointer_y), theme);
+    draw_taskbar(&mut canvas, Some(pointer_x), theme);
     true
 }
 
-fn draw_taskbar(canvas: &mut Canvas<'_>, hover_y: Option<usize>, theme: &Theme) {
+fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>, theme: &Theme) {
     let width = canvas.width;
     let height = canvas.height;
-    let bar_width = 72.min(width);
-    let bar_x = width - bar_width;
+    // Wide floating glass dock, matching the KolibriX Aurora desktop concept.
+    let dock_width = 650.min(width.saturating_sub(32));
+    let dock_height = 88.min(height.saturating_sub(24));
+    let dock_x = (width - dock_width) / 2;
+    let dock_y = height - dock_height - 12;
+    canvas.round_rect(dock_x + 2, dock_y + 4, dock_width - 4, dock_height, 22, 0x00303F67);
+    canvas.glass_rect(dock_x, dock_y, dock_width, dock_height, 0x001B5BC0, 112);
+    canvas.round_rect(dock_x, dock_y, dock_width, 2, 1, 0x008FD5FF);
+    canvas.round_rect(dock_x + 12, dock_y + 10, 64, 64, 14, 0x00316BC4);
+    let sx = dock_x + 25;
+    let sy = dock_y + 23;
+    for (dx, dy) in [(0,0),(17,0),(0,17),(17,17)] {
+        canvas.round_rect(sx + dx, sy + dy, 14, 14, 4, 0x00F4FAFF);
+    }
+    canvas.rect(dock_x + 94, dock_y + 14, 1, dock_height - 28, 0x007FA6D7);
 
-    // Floating translucent glass dock; desktop wallpaper remains visible around it.
-    let dock_top = 50;
-    let dock_height = height.saturating_sub(100);
-    canvas.round_rect(bar_x + 5, dock_top + 3, bar_width - 10, dock_height, 22, 0x00202D42);
-    canvas.glass_rect(bar_x + 5, dock_top, bar_width - 10, dock_height, 0x00B9D8F5, 72);
-    canvas.rect(bar_x + 7, dock_top + 2, bar_width - 14, 1, 0x009ABFE3);
-    canvas.rect(bar_x + 5, dock_top + 22, 1, dock_height.saturating_sub(44), 0x007F9CB9);
-
-    // Launcher button at the top.
-    canvas.round_rect(bar_x + 12, 56, 48, 48, 12, 0x00263850);
-    let start_x = bar_x + 25;
-    let start_y = 69;
-    canvas.rect(start_x, start_y, 8, 8, theme.accent_secondary);
-    canvas.rect(start_x + 10, start_y, 8, 8, 0x008FD5FF);
-    canvas.rect(start_x, start_y + 10, 8, 8, 0x008FD5FF);
-    canvas.rect(start_x + 10, start_y + 10, 8, 8, 0x008FD5FF);
-
-    // Pinned apps are stacked vertically.
-    let colors = [theme.accent, theme.success, theme.warning, theme.accent_secondary, theme.selection];
-    let spacing = 58_usize;
-    let first_center = 132_usize;
-    for (index, color) in colors.iter().enumerate() {
-        let center_y = first_center + index * spacing;
-        let distance = hover_y.map_or(usize::MAX, |pointer| pointer.abs_diff(center_y));
-        let growth = if distance < 66 { 16 * (66 - distance) / 66 } else { 0 };
-        let size = 32 + growth;
-        let x = bar_x + (bar_width.saturating_sub(size)) / 2;
-        let y = center_y.saturating_sub(size / 2);
-        canvas.round_rect(x + 1, y + 2, size, size, 9, 0x003B4B60);
-        canvas.round_rect(x, y, size, size, 9, *color);
-        let inset = size / 4;
-        canvas.round_rect(x + inset, y + inset, size - inset * 2, size - inset * 2, 4, WHITE);
-        canvas.rect(x + size / 3, y + size / 2, size / 3, 2, *color);
-        canvas.round_rect(bar_x + 5, center_y.saturating_sub(3), 2, 6, 1, theme.accent);
+    let centers = [dock_x + 190, dock_x + 280, dock_x + 370, dock_x + 460];
+    let colors = [theme.accent_secondary, 0x002D477D, 0x002D8DDB, 0x007B9ED8];
+    for (index, center_x) in centers.iter().enumerate() {
+        let distance = hover_x.map_or(usize::MAX, |pointer| pointer.abs_diff(*center_x));
+        let growth = if distance < 72 { 12 * (72 - distance) / 72 } else { 0 };
+        let size = 42 + growth;
+        let x = center_x.saturating_sub(size / 2);
+        let y = dock_y + (dock_height - size) / 2;
+        canvas.round_rect(x + 1, y + 3, size, size, 11, 0x00303D5C);
+        canvas.round_rect(x, y, size, size, 11, colors[index]);
+        canvas.round_rect(x + 3, y + 3, size - 6, size / 3, 7, 0x0068BFFF);
+        match index {
+            0 => { // folder
+                canvas.round_rect(x + 8, y + 15, size - 16, size - 23, 5, 0x00D8F4FF);
+                canvas.round_rect(x + 8, y + 11, size / 2, 9, 4, 0x00A9E5FF);
+            }
+            1 => { // terminal
+                canvas.text(x + 10, y + 12, ">_", 2, WHITE);
+            }
+            2 => { // browser globe
+                canvas.circle(*center_x, y + size / 2, size / 3, 0x00DDF6FF);
+                canvas.circle(*center_x, y + size / 2, size / 4, 0x002A91D8);
+            }
+            _ => { // settings
+                canvas.circle(*center_x, y + size / 2, size / 3, 0x00EAF5FF);
+                canvas.circle(*center_x, y + size / 2, size / 5, 0x004B79B9);
+            }
+        }
+        canvas.round_rect(*center_x - 18, dock_y + dock_height - 5, 36, 2, 1, theme.accent_secondary);
     }
 
-    // System indicators at the bottom.
-    canvas.circle(bar_x + 22, height.saturating_sub(32), 4, 0x0057C99A);
-    canvas.circle(bar_x + 38, height.saturating_sub(32), 4, 0x008A9AAD);
-    canvas.text(bar_x + 47, height.saturating_sub(35), "KX", 1, WHITE);
+    // System status area.
+    let status_x = dock_x + dock_width.saturating_sub(152);
+    canvas.rect(status_x - 18, dock_y + 14, 1, dock_height - 28, 0x007FA6D7);
+    canvas.circle(status_x + 8, dock_y + 42, 7, 0x00EAF5FF);
+    canvas.circle(status_x + 8, dock_y + 42, 4, 0x003D8BD8);
+    canvas.text(status_x + 27, dock_y + 34, "WIFI", 1, WHITE);
+    canvas.text(status_x + 27, dock_y + 49, "KX", 1, 0x00C8E8FF);
 }
-
 fn shifted_position(center: usize, delta: isize, maximum: usize) -> usize {
     (center as isize + delta).clamp(0, maximum as isize) as usize
 }
