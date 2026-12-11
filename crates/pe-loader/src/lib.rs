@@ -99,9 +99,9 @@ pub mod allocless {
         fn deref(&self) -> &Self::Target { &self.items[..self.len] }
     }
 
-    pub(crate) fn checked_section_table<'a>(
-        data: &'a [u8], offset: usize, count: usize,
-    ) -> Result<&'a [u8], PeError> {
+    pub(crate) fn checked_section_table(
+        data: &[u8], offset: usize, count: usize,
+    ) -> Result<&[u8], PeError> {
         let bytes = count.checked_mul(SECTION_HEADER_SIZE).ok_or(PeError::SectionTableOutOfBounds)?;
         let end = offset.checked_add(bytes).ok_or(PeError::SectionTableOutOfBounds)?;
         data.get(offset..end).ok_or(PeError::SectionTableOutOfBounds)
@@ -170,7 +170,7 @@ pub fn parse_pe32_plus(data: &[u8]) -> Result<PeImage<'_>, PeError> {
     let table_offset = optional_end;
     let table = allocless::checked_section_table(data, table_offset, section_count as usize)?;
     let mut sections = allocless::Sections::new();
-    for chunk in table.chunks_exact(SECTION_HEADER_SIZE) {
+    for chunk in table.as_chunks::<SECTION_HEADER_SIZE>().0 {
         let mut name = [0u8; 8];
         name.copy_from_slice(&chunk[0..8]);
         let virtual_size = u32::from_le_bytes(chunk[8..12].try_into().map_err(|_| PeError::Truncated)?);
