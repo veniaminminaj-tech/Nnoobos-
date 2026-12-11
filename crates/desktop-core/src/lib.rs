@@ -209,69 +209,50 @@ pub fn draw_desktop_with_wallpaper(
         return false;
     }
 
-    // KolibriX dark system bar.
-    canvas.rect(0, 0, width, 42, theme.system_bar);
-    canvas.rect(0, 41, width, 1, theme.system_bar_border);
-    canvas.round_rect(18, 9, 25, 25, 7, theme.accent);
-    canvas.rect(24, 15, 6, 6, WHITE);
-    canvas.rect(32, 15, 6, 6, WHITE);
-    canvas.rect(24, 23, 6, 6, WHITE);
-    canvas.rect(32, 23, 6, 6, WHITE);
-    canvas.text(54, 18, "KOLIBRIX", 1, theme.text);
-
-    // Center welcome window with traffic-light controls and a sidebar.
-    let window_width = width.saturating_sub(120).min(760);
-    let window_height = height.saturating_sub(150).min(430);
-    let window_x = (width - window_width) / 2;
-    let window_y = (height - window_height) / 2;
-    canvas.round_rect(window_x + 6, window_y + 8, window_width, window_height, 12, 0x00405068);
-    canvas.round_rect(window_x, window_y, window_width, window_height, 12, 0x00F4F6FA);
-    canvas.round_rect(window_x, window_y, window_width, 40, 12, 0x00E4E9F0);
-    canvas.rect(window_x, window_y + 24, window_width, 16, 0x00E4E9F0);
-    canvas.circle(window_x + 20, window_y + 19, 5, 0x00F26A63);
-    canvas.circle(window_x + 38, window_y + 19, 5, 0x00F5C451);
-    canvas.circle(window_x + 56, window_y + 19, 5, 0x0057C66B);
-    canvas.text(window_x + 78, window_y + 17, "WELCOME TO KOLIBRIX", 1, TEXT);
-
-    let rail_width = 148.min(window_width / 3);
-    canvas.rect(window_x, window_y + 40, rail_width, window_height.saturating_sub(40), 0x00E9EDF3);
-    canvas.round_rect(window_x + 12, window_y + 58, rail_width.saturating_sub(24), 30, 7, 0x00D6E5F8);
-    canvas.text(window_x + 24, window_y + 70, "OVERVIEW", 1, BLUE_DARK);
-    canvas.text(window_x + 24, window_y + 112, "FILES", 1, TEXT);
-    canvas.text(window_x + 24, window_y + 148, "SYSTEM", 1, TEXT);
-    canvas.text(window_x + 24, window_y + 184, "ABOUT", 1, TEXT);
-
-    let content_x = window_x + rail_width + 24;
-    let content_y = window_y + 72;
-    if window_height >= 280 && window_width.saturating_sub(rail_width + 58) >= 240 {
-        canvas.text(content_x, content_y, "A FRESH DESKTOP", 2, TEXT);
-        canvas.text(content_x, content_y + 30, "A lightweight Rust operating system.", 1, MUTED);
-        canvas.rect(content_x, content_y + 56, window_width.saturating_sub(rail_width + 48), 1, 0x00D8DEE7);
-
-        let tile_width = window_width.saturating_sub(rail_width + 58) / 3;
-        let tile_y = content_y + 76;
-        for (index, (label, color, mark)) in [
-            ("FILE EXPLORER", BLUE, 0),
-            ("KX CLI", GREEN, 1),
-            ("SETTINGS", ORANGE, 2),
-        ].iter().enumerate() {
-            let tile_x = content_x + index * (tile_width + 8);
-            canvas.round_rect(tile_x, tile_y, tile_width, 104, 9, WHITE);
-            canvas.round_rect(tile_x, tile_y, tile_width, 4, 2, *color);
-            canvas.round_rect(tile_x + 12, tile_y + 12, 38, 38, 8, *color);
-            canvas.icon(tile_x + 12, tile_y + 12, *color, *mark);
-            canvas.text(tile_x + 12, tile_y + 62, label, 1, TEXT);
-            canvas.text(tile_x + 12, tile_y + 80, "OPEN FROM DESKTOP", 1, MUTED);
+    // Aurora desktop: keep the wallpaper visible and place shortcuts at the left.
+    // The reference design has no top title strip or welcome dialog.
+    let icon_x = 34;
+    let icon_rows = [48, 166, 284, 402, 520];
+    let icon_colors = [0x006BCBFF, 0x003AA9F5, 0x00EAF6FF, 0x002D477D, 0x003B9CEB];
+    for (index, y) in icon_rows.iter().enumerate() {
+        let color = icon_colors[index];
+        canvas.round_rect(icon_x + 2, y + 3, 58, 58, 14, 0x00303F67);
+        canvas.round_rect(icon_x, y, 58, 58, 14, color);
+        canvas.round_rect(icon_x + 4, y + 4, 50, 16, 8, 0x008FD5FF);
+        match index {
+            0 => { // computer
+                canvas.round_rect(icon_x + 11, y + 10, 36, 27, 5, 0x00EAF8FF);
+                canvas.rect(icon_x + 26, y + 38, 7, 8, 0x00D6F1FF);
+                canvas.round_rect(icon_x + 18, y + 46, 24, 4, 2, 0x00EAF8FF);
+            }
+            1 => { // home folder
+                canvas.round_rect(icon_x + 8, y + 21, 43, 27, 6, 0x00B9E9FF);
+                canvas.round_rect(icon_x + 9, y + 15, 22, 12, 5, 0x00D9F5FF);
+                canvas.circle(icon_x + 29, y + 34, 8, 0x003B8EE8);
+            }
+            2 => { // recycle
+                canvas.circle(icon_x + 29, y + 30, 20, 0x00EAF8FF);
+                canvas.circle(icon_x + 29, y + 30, 13, 0x003B9CEB);
+                canvas.text(icon_x + 20, y + 24, "R", 2, WHITE);
+            }
+            3 => { // terminal
+                canvas.text(icon_x + 10, y + 18, ">_", 3, WHITE);
+            }
+            _ => { // browser
+                canvas.circle(icon_x + 29, y + 29, 20, 0x00EAF8FF);
+                canvas.circle(icon_x + 29, y + 29, 15, 0x002D8DDB);
+                canvas.rect(icon_x + 14, y + 28, 30, 2, 0x00EAF8FF);
+                canvas.rect(icon_x + 28, y + 14, 2, 30, 0x00EAF8FF);
+            }
         }
-    } else {
-        canvas.text(content_x, content_y, "DESKTOP READY", 1, TEXT);
-        canvas.text(content_x, content_y + 26, "FILES  TERMINAL", 1, BLUE_DARK);
-        canvas.text(content_x, content_y + 46, "SETTINGS  ABOUT", 1, MUTED);
+        canvas.text(icon_x - 2, y + 66, ["PC", "HOME", "TRASH", "TERMINAL", "BROWSER"][index], 1, WHITE);
     }
 
-    // Vertical application dock anchored to the right edge.
-    draw_taskbar(&mut canvas, None, theme);
+    // Subtle centered wordmark, leaving the landscape as the visual focus.
+    canvas.text(width / 2 - 72, height / 2 - 16, "KOLIBRIX", 3, 0x00F4FAFF);
+    canvas.text(width / 2 - 55, height / 2 + 18, "FAST MODERN YOURS", 1, 0x00D8E8FF);
 
+    draw_taskbar(&mut canvas, None, theme);
     true
 }
 
@@ -295,8 +276,8 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>, theme: &Theme) 
     let width = canvas.width;
     let height = canvas.height;
     // Wide floating glass dock, matching the KolibriX Aurora desktop concept.
-    let dock_width = 650.min(width.saturating_sub(32));
-    let dock_height = 88.min(height.saturating_sub(24));
+    let dock_width = 920.min(width.saturating_sub(32));
+    let dock_height = 96.min(height.saturating_sub(24));
     let dock_x = (width - dock_width) / 2;
     let dock_y = height - dock_height - 12;
     canvas.round_rect(dock_x + 2, dock_y + 4, dock_width - 4, dock_height, 22, 0x00303F67);
@@ -310,7 +291,7 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>, theme: &Theme) 
     }
     canvas.rect(dock_x + 94, dock_y + 14, 1, dock_height - 28, 0x007FA6D7);
 
-    let centers = [dock_x + 190, dock_x + 280, dock_x + 370, dock_x + 460];
+    let centers = [dock_x + 250, dock_x + 370, dock_x + 490, dock_x + 610];
     let colors = [theme.accent_secondary, 0x002D477D, 0x002D8DDB, 0x007B9ED8];
     for (index, center_x) in centers.iter().enumerate() {
         let distance = hover_x.map_or(usize::MAX, |pointer| pointer.abs_diff(*center_x));
@@ -342,12 +323,15 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>, theme: &Theme) 
     }
 
     // System status area.
-    let status_x = dock_x + dock_width.saturating_sub(152);
+    let status_x = dock_x + dock_width.saturating_sub(170);
     canvas.rect(status_x - 18, dock_y + 14, 1, dock_height - 28, 0x007FA6D7);
     canvas.circle(status_x + 8, dock_y + 42, 7, 0x00EAF5FF);
     canvas.circle(status_x + 8, dock_y + 42, 4, 0x003D8BD8);
     canvas.text(status_x + 27, dock_y + 34, "WIFI", 1, WHITE);
-    canvas.text(status_x + 27, dock_y + 49, "KX", 1, 0x00C8E8FF);
+    canvas.text(status_x + 27, dock_y + 49, "10:24", 1, 0x00C8E8FF);
+    canvas.circle(status_x + 112, dock_y + 42, 8, 0x00EAF5FF);
+    canvas.round_rect(status_x + 132, dock_y + 34, 22, 16, 4, 0x00EAF5FF);
+    canvas.round_rect(status_x + 136, dock_y + 38, 14, 8, 2, 0x003D8BD8);
 }
 fn shifted_position(center: usize, delta: isize, maximum: usize) -> usize {
     (center as isize + delta).clamp(0, maximum as isize) as usize
