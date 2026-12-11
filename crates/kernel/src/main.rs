@@ -309,8 +309,8 @@ fn draw_dock_app_icons(pixels: &mut [u32], width: usize, height: usize, stride: 
     let dock_y = height.saturating_sub(108);
     for (center_x, asset) in [
         (dock_x + 250, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba"))),
-        (dock_x + 490, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba"))),
-        (dock_x + 370, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba"))),
+        (dock_x + 370, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba"))),
+        (dock_x + 490, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba"))),
     ] {
         kolibrix_desktop_core::draw_mouse_pointer_rgba(
             pixels, width, height, stride, center_x.saturating_sub(16), dock_y + 32,
