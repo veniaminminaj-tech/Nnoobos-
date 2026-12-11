@@ -304,16 +304,16 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
 
 #[cfg(feature = "desktop")]
 fn draw_dock_app_icons(pixels: &mut [u32], width: usize, height: usize, stride: usize) {
-    let dock_width = 650.min(width.saturating_sub(32));
+    let dock_width = 920.min(width.saturating_sub(32));
     let dock_x = (width - dock_width) / 2;
-    let dock_y = height.saturating_sub(100);
+    let dock_y = height.saturating_sub(108);
     for (center_x, asset) in [
-        (dock_x + 190, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba"))),
-        (dock_x + 280, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba"))),
+        (dock_x + 250, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba"))),
+        (dock_x + 490, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba"))),
         (dock_x + 370, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba"))),
     ] {
         kolibrix_desktop_core::draw_mouse_pointer_rgba(
-            pixels, width, height, stride, center_x.saturating_sub(16), dock_y + 28,
+            pixels, width, height, stride, center_x.saturating_sub(16), dock_y + 32,
             asset, 32, 32,
         );
     }
@@ -466,7 +466,7 @@ fn launch_from_desktop(x: usize, y: usize, width: usize, height: usize, menu_ope
             *menu_open = !*menu_open;
             return;
         }
-        let centers = [dock_x + 190, dock_x + 280, dock_x + 370, dock_x + 460];
+        let centers = [dock_x + 250, dock_x + 370, dock_x + 490, dock_x + 610];
         for (index, center) in centers.iter().enumerate() {
             if x.abs_diff(*center) <= 28 {
                 *active_app = match index { 0 => 1, 1 => 2, 2 => 4, _ => 3 };
@@ -480,8 +480,8 @@ fn launch_from_desktop(x: usize, y: usize, width: usize, height: usize, menu_ope
         return;
     }
     // Desktop shortcuts on the left.
-    if x >= 18 && x <= 88 {
-        let app = match y { 55..=145 => 1, 151..=241 => 2, 247..=337 => 3, 343..=433 => 4, _ => 0 };
+    if x >= 28 && x <= 100 {
+        let app = match y { 48..=145 => 1, 166..=263 => 1, 284..=381 => 1, 402..=499 => 2, 520..=617 => 4, _ => 0 };
         if app != 0 {
             *active_app = app;
             *menu_open = false;
