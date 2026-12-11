@@ -1,4 +1,5 @@
 name: Publish KolibriX download page
+# Deploys the prepared _site directory to the enabled GitHub Pages site.
 
 on:
   push:
