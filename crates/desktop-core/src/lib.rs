@@ -4,7 +4,6 @@
 //! It draws a responsive desktop shell; input and window management are added
 //! by later kernel milestones.
 
-const BLUE: u32 = 0x003C86D6;
 const BLUE_DARK: u32 = 0x002B65AA;
 const TEXT: u32 = 0x001D2A3A;
 const MUTED: u32 = 0x006B7B8F;
@@ -136,24 +135,6 @@ impl Canvas<'_> {
         }
     }
 
-    fn icon(&mut self, x: usize, y: usize, color: u32, mark: u8) {
-        self.rect(x, y, 38, 38, color);
-        match mark {
-            0 => {
-                self.rect(x + 9, y + 8, 20, 14, WHITE);
-                self.rect(x + 9, y + 24, 20, 5, WHITE);
-            }
-            1 => {
-                self.rect(x + 8, y + 8, 22, 22, WHITE);
-                self.rect(x + 12, y + 12, 14, 3, color);
-                self.rect(x + 12, y + 19, 14, 3, color);
-            }
-            _ => {
-                self.rect(x + 9, y + 9, 20, 20, WHITE);
-                self.rect(x + 13, y + 13, 12, 12, color);
-            }
-        }
-    }
 }
 
 /// Draw the macOS-inspired KolibriX Desktop shell into an RGBX framebuffer.
