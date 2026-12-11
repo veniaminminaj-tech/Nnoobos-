@@ -230,8 +230,8 @@ pub fn draw_desktop_with_wallpaper(
     }
 
     // Subtle centered wordmark, leaving the landscape as the visual focus.
-    canvas.text(width / 2 - 72, height / 2 - 16, "KOLIBRIX", 3, 0x00F4FAFF);
-    canvas.text(width / 2 - 55, height / 2 + 18, "FAST MODERN YOURS", 1, 0x00D8E8FF);
+    canvas.text(width / 2 - 180, height / 2 - 52, "KOLIBRIX", 6, 0x00F4FAFF);
+    canvas.text(width / 2 - 112, height / 2 + 12, "FAST MODERN YOURS", 2, 0x00D8E8FF);
 
     draw_taskbar(&mut canvas, None, theme);
     true
@@ -257,9 +257,9 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>, theme: &Theme) 
     let width = canvas.width;
     let height = canvas.height;
     // Wide floating glass dock, matching the KolibriX Aurora desktop concept.
-    let dock_width = 920.min(width.saturating_sub(32));
-    let dock_height = 96.min(height.saturating_sub(24));
-    let dock_x = (width - dock_width) / 2;
+    let dock_width = width.saturating_sub(28);
+    let dock_height = 100.min(height.saturating_sub(24));
+    let dock_x = 14;
     let dock_y = height - dock_height - 12;
     canvas.round_rect(dock_x + 2, dock_y + 4, dock_width - 4, dock_height, 22, 0x00303F67);
     canvas.glass_rect(dock_x, dock_y, dock_width, dock_height, 0x001B5BC0, 112);
@@ -272,7 +272,7 @@ fn draw_taskbar(canvas: &mut Canvas<'_>, hover_x: Option<usize>, theme: &Theme) 
     }
     canvas.rect(dock_x + 94, dock_y + 14, 1, dock_height - 28, 0x007FA6D7);
 
-    let centers = [dock_x + 250, dock_x + 370, dock_x + 490, dock_x + 610];
+    let centers = [dock_x + dock_width * 38 / 100, dock_x + dock_width * 47 / 100, dock_x + dock_width * 56 / 100, dock_x + dock_width * 65 / 100];
     let colors = [theme.accent_secondary, 0x002D477D, 0x002D8DDB, 0x007B9ED8];
     for (index, center_x) in centers.iter().enumerate() {
         let distance = hover_x.map_or(usize::MAX, |pointer| pointer.abs_diff(*center_x));
