@@ -442,7 +442,7 @@ fn render_desktop_with_pointer(
     // Repaint the dock's app artwork after hover magnification redraws its background.
     kolibrix_desktop_core::draw_taskbar_with_hover_and_theme(pixels, width, height, stride, mouse_x, &ASSET_THEME);
     draw_dock_app_icons(pixels, width, height, stride);
-    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, mouse_x, mouse_y, include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba")), 32, 32)
+    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, mouse_x, mouse_y, cursor_frame(0), 32, 32)
 }
 
 #[cfg(feature = "desktop")]
@@ -520,6 +520,48 @@ const POINTER_W: usize = 32;
 const POINTER_H: usize = 32;
 
 #[cfg(feature = "desktop")]
+fn cursor_frame(index: usize) -> &'static [u8] {
+    let pack = include_bytes!(concat!(env!("OUT_DIR"), "/cursor.kxan"));
+    let fallback = include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba"));
+    if pack.len() < 6 || &pack[..4] != b"KXAN" { return fallback; }
+    let count = u16::from_le_bytes([pack[4], pack[5]]) as usize;
+    if count == 0 { return fallback; }
+    let frame_size = 2 + POINTER_W * POINTER_H * 4;
+    let offset = 6 + (index % count) * frame_size;
+    if offset + frame_size > pack.len() { return fallback; }
+    &pack[offset + 2..offset + frame_size]
+}
+
+#[cfg(feature = "desktop")]
+fn cursor_frame_duration(index: usize) -> u64 {
+    let pack = include_bytes!(concat!(env!("OUT_DIR"), "/cursor.kxan"));
+    if pack.len() < 6 || &pack[..4] != b"KXAN" { return 100; }
+    let count = u16::from_le_bytes([pack[4], pack[5]]) as usize;
+    if count == 0 { return 100; }
+    let frame_size = 2 + POINTER_W * POINTER_H * 4;
+    let offset = 6 + (index % count) * frame_size;
+    if offset + 2 > pack.len() { return 100; }
+    u16::from_le_bytes([pack[offset], pack[offset + 1]]).clamp(16, 1000) as u64
+}
+
+#[cfg(feature = "desktop")]
+fn cursor_frame_count() -> usize {
+    let pack = include_bytes!(concat!(env!("OUT_DIR"), "/cursor.kxan"));
+    if pack.len() < 6 || &pack[..4] != b"KXAN" { return 1; }
+    let count = u16::from_le_bytes([pack[4], pack[5]]) as usize;
+    let frame_size = 2 + POINTER_W * POINTER_H * 4;
+    if count == 0 || 6usize.saturating_add(count.saturating_mul(frame_size)) > pack.len() { 1 } else { count }
+}
+
+#[cfg(feature = "desktop")]
+fn read_timestamp_counter() -> u64 {
+    let low: u32;
+    let high: u32;
+    unsafe { asm!("rdtsc", out("eax") low, out("edx") high, options(nomem, nostack, preserves_flags)); }
+    ((high as u64) << 32) | low as u64
+}
+
+#[cfg(feature = "desktop")]
 fn save_pointer_background(
     pixels: &[u32], stride: usize, width: usize, height: usize,
     x: usize, y: usize, saved: &mut [u32; POINTER_W * POINTER_H],
@@ -555,7 +597,7 @@ fn restore_pointer_background(
 #[cfg(feature = "desktop")]
 fn update_pointer_only(
     x: usize, y: usize, old_x: usize, old_y: usize,
-    saved: &mut [u32; POINTER_W * POINTER_H],
+    saved: &mut [u32; POINTER_W * POINTER_H], cursor: &[u8],
 ) {
     let Some(framebuffer) = FRAMEBUFFER_REQUEST.response().and_then(|r| r.framebuffers().first()) else { return; };
     let width = framebuffer.width as usize;
@@ -569,7 +611,6 @@ fn update_pointer_only(
     restore_pointer_background(pixels, stride, width, height, old_x, old_y, saved);
     save_pointer_background(pixels, stride, width, height, x, y, saved);
     // Draw the exact RGBA bitmap extracted from the user's cursor pack.
-    let cursor = include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba"));
     for cy in 0..POINTER_H {
         for cx in 0..POINTER_W {
             let dx = x.saturating_add(cx);
@@ -628,6 +669,8 @@ fn run_desktop_loop() -> ! {
     // unnecessary tearing/flicker and saturated the emulated CPU.
     let mut needs_redraw = true;
     let mut pointer_background = [0_u32; POINTER_W * POINTER_H];
+    let mut cursor_frame_index = 0_usize;
+    let mut cursor_frame_started = read_timestamp_counter();
     set_terminal_output(&mut terminal_output, "TYPE HELP TO LIST COMMANDS");
     mouse_init();
     serial_write("Desktop: click desktop icons or the right-side dock to launch apps.\n");
@@ -663,7 +706,7 @@ fn run_desktop_loop() -> ! {
                     }
                     update_pointer_only(
                         mouse_x, mouse_y, old_mouse_x, old_mouse_y,
-                        &mut pointer_background,
+                        &mut pointer_background, cursor_frame(cursor_frame_index),
                     );
                 }
                 let left_down = flags & 1 != 0;
@@ -760,8 +803,20 @@ fn run_desktop_loop() -> ! {
             // Keep the taskbar static between full UI redraws; cursor motion
             // is handled by the small dirty-rectangle path above.
             save_pointer_background(pixels, stride, width, height, mouse_x, mouse_y, &mut pointer_background);
-            kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, mouse_x, mouse_y, include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba")), 32, 32);
+            kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, mouse_x, mouse_y, cursor_frame(cursor_frame_index), 32, 32);
             needs_redraw = false;
+        }
+        let frame_count = cursor_frame_count();
+        if frame_count > 1 {
+            let now = read_timestamp_counter();
+            // TSC-based scheduling changes only the cursor dirty rectangle.
+            let required = cursor_frame_duration(cursor_frame_index).saturating_mul(10_000_000) / 100;
+            if now.wrapping_sub(cursor_frame_started) >= required.max(10_000_000) {
+                cursor_frame_index = (cursor_frame_index + 1) % frame_count;
+                cursor_frame_started = now;
+                update_pointer_only(mouse_x, mouse_y, mouse_x, mouse_y,
+                    &mut pointer_background, cursor_frame(cursor_frame_index));
+            }
         }
         core::hint::spin_loop();
     }
