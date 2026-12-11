@@ -219,21 +219,6 @@ pub fn draw_desktop_with_wallpaper(
     canvas.rect(32, 23, 6, 6, WHITE);
     canvas.text(54, 18, "KOLIBRIX", 1, theme.text);
 
-    // Desktop shortcuts aligned along the left edge.
-    let icon_x = 28;
-    let mut icon_y = 66;
-    for (label, color, mark) in [
-        ("FILES", BLUE, 0),
-        ("TERMINAL", GREEN, 1),
-        ("SETTINGS", ORANGE, 2),
-        ("BROWSER", 0x008B78D1, 2),
-    ] {
-        canvas.round_rect(icon_x, icon_y, 48, 48, 10, color);
-        canvas.icon(icon_x + 5, icon_y + 5, color, mark);
-        canvas.text(icon_x.saturating_sub(3), icon_y + 54, label, 1, WHITE);
-        icon_y += 96;
-    }
-
     // Center welcome window with traffic-light controls and a sidebar.
     let window_width = width.saturating_sub(120).min(760);
     let window_height = height.saturating_sub(150).min(430);

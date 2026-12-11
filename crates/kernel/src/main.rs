@@ -288,6 +288,7 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
     ) {
         return false;
     }
+    draw_dock_app_icons(buffer, width, height, stride);
     if menu_open {
         kolibrix_desktop_core::draw_start_menu(buffer, width, height, stride);
     }
@@ -299,6 +300,16 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
         _ => {}
     }
     true
+}
+
+#[cfg(feature = "desktop")]
+fn draw_dock_app_icons(pixels: &mut [u32], width: usize, height: usize, stride: usize) {
+    let dock_x = width.saturating_sub(72);
+    // Artwork is part of the dock render, not the mouse-cursor render.
+    // This makes the icons visible on the first frame and after every hover redraw.
+    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 116, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba")), 32, 32);
+    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 174, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba")), 32, 32);
+    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 290, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba")), 32, 32);
 }
 
 #[cfg(feature = "desktop")]
@@ -422,12 +433,9 @@ fn render_desktop_with_pointer(
     let stride = framebuffer.pitch as usize / core::mem::size_of::<u32>();
     let count = match stride.checked_mul(height) { Some(v) => v, None => return false };
     let pixels = unsafe { core::slice::from_raw_parts_mut(framebuffer.address() as *mut u32, count) };
-    // Draw the supplied app artwork over the old generated placeholder glyphs.
+    // Repaint the dock's app artwork after hover magnification redraws its background.
     kolibrix_desktop_core::draw_taskbar_with_hover_and_theme(pixels, width, height, stride, mouse_y, &ASSET_THEME);
-    let dock_x = width.saturating_sub(72);
-    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 116, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba")), 32, 32);
-    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 174, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba")), 32, 32);
-    kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, dock_x + 20, 290, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba")), 32, 32);
+    draw_dock_app_icons(pixels, width, height, stride);
     kolibrix_desktop_core::draw_mouse_pointer_rgba(pixels, width, height, stride, mouse_x, mouse_y, include_bytes!(concat!(env!("OUT_DIR"), "/cursor.rgba")), 32, 32)
 }
 
