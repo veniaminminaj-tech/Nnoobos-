@@ -96,6 +96,6 @@ fn main() {
     if animation_source.exists() {
         fs::copy(&animation_source, &animation_output).expect("copy animated cursor frame pack");
     } else {
-        fs::write(&animation_output, []).expect("write empty cursor animation placeholder");
+        fs::write(&animation_output, b"KXAN\0\0").expect("write empty cursor animation placeholder");
     }
 }
