@@ -87,4 +87,15 @@ fn main() {
     } else {
         fs::write(&cursor_output, []).expect("write empty CLI cursor placeholder");
     }
+
+    // Optional KXAN animation pack. An absent/invalid pack safely falls back
+    // to the supplied static RGBA cursor at runtime.
+    let animation_source = PathBuf::from("cursor.kxan");
+    println!("cargo:rerun-if-changed={}", animation_source.display());
+    let animation_output = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR")).join("cursor.kxan");
+    if animation_source.exists() {
+        fs::copy(&animation_source, &animation_output).expect("copy animated cursor frame pack");
+    } else {
+        fs::write(&animation_output, []).expect("write empty cursor animation placeholder");
+    }
 }
