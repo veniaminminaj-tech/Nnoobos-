@@ -392,6 +392,32 @@ jobs:
           size=$(stat -c%s kolibrix-desktop.iso)
           echo "KolibriX Desktop base ISO: $size bytes"
           test "$size" -le $((1024 * 1024 * 1024))
+      - name: Assemble one combined Desktop + CLI ISO
+        run: |
+          mkdir -p combined_root/boot/kollibrix-assets/cursors combined_root/EFI/BOOT
+          cp -a desktop_root/boot/kollibrix-assets/. combined_root/boot/kollibrix-assets/
+          cp iso_root/boot/kolibrix-kernel combined_root/boot/kolibrix-kernel
+          cp desktop_root/boot/kolibrix-desktop-kernel combined_root/boot/kolibrix-desktop-kernel
+          cp limine/limine-bios.sys combined_root/
+          cp limine/limine-bios-cd.bin combined_root/
+          cp limine/limine-uefi-cd.bin combined_root/
+          cp limine/BOOTX64.EFI combined_root/EFI/BOOT/
+          cp crates/kernel/limine-combined.conf combined_root/limine.conf
+          xorriso -as mkisofs -R -r -J \
+            -b limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table \
+            --efi-boot limine-uefi-cd.bin -efi-boot-part --efi-boot-image \
+            --protective-msdos-label combined_root -o kolibrix.iso
+          limine/limine bios-install kolibrix.iso
+          xorriso -indev kolibrix.iso -find / -type f -exec lsdl
+          size=$(stat -c%s kolibrix.iso)
+          echo "Combined KolibriX ISO: $size bytes"
+          test "$size" -le $((1024 * 1024 * 1024))
+          # Verify both kernels and the shared boot menu are present in the ISO.
+          xorriso -osirrox on -indev kolibrix.iso -extract /limine.conf extracted-limine.conf
+          grep -q "KolibriX Desktop" extracted-limine.conf
+          grep -q "KolibriX CLI" extracted-limine.conf
+          grep -q "kolibrix-desktop-kernel" extracted-limine.conf
+          grep -q "kolibrix-kernel" extracted-limine.conf
       - name: Boot and interact with KolibriX Desktop in QEMU
         shell: bash
         run: |
@@ -466,9 +492,9 @@ jobs:
                   qemu.kill()
                   qemu.wait()
           PY
-      - name: Upload KolibriX Desktop ISO
+      - name: Publish combined KolibriX ISO
         uses: actions/upload-artifact@v4
         with:
-          name: kolibrix-desktop-preview
-          path: kolibrix-desktop.iso
+          name: kolibrix-combined-iso
+          path: kolibrix.iso
           if-no-files-found: error
