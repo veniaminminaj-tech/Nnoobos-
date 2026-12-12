@@ -178,8 +178,9 @@ fn boot_glyph(ch: u8) -> [u8; 7] {
         b'E' => [31,16,16,30,16,16,31], b'G' => [14,17,16,23,17,17,15],
         b'I' => [31,4,4,4,4,4,31], b'K' => [17,18,20,24,20,18,17],
         b'L' => [16,16,16,16,16,16,31], b'N' => [17,25,21,19,17,17,17],
-        b'O' => [14,17,17,17,17,17,14], b'R' => [30,17,17,30,20,18,17],
-        b'S' => [15,16,16,14,1,1,30], b'T' => [31,4,4,4,4,4,4],
+        b'O' => [14,17,17,17,17,17,14], b'P' => [30,17,17,30,16,16,16],
+        b'R' => [30,17,17,30,20,18,17], b'S' => [15,16,16,14,1,1,30],
+        b'T' => [31,4,4,4,4,4,4], b'U' => [17,17,17,17,17,17,14],
         b'X' => [17,17,10,4,10,17,17], b'.' => [0,0,0,0,0,12,12],
         b':' => [0,12,12,0,12,12,0], b' ' => [0; 7],
         _ => [31,17,1,2,4,0,4],
@@ -203,6 +204,43 @@ fn draw_boot_text(
             }
         }
         cursor_x = cursor_x.saturating_add(6 * scale);
+    }
+}
+
+fn draw_boot_console() -> bool {
+    let Some(response) = FRAMEBUFFER_REQUEST.response() else { return false; };
+    let Some(framebuffer) = response.framebuffers().first() else { return false; };
+    if framebuffer.memory_model != FRAMEBUFFER_RGB || framebuffer.bpp != 32 { return false; }
+
+    let width = framebuffer.width as usize;
+    let height = framebuffer.height as usize;
+    let pitch = framebuffer.pitch as usize / core::mem::size_of::<u32>();
+    if width < 640 || height < 400 || pitch < width { return false; }
+
+    let pixels = framebuffer.address() as *mut u32;
+    fill_rect(pixels, pitch, width, height, 0, 0, width, height, 0x00000000);
+
+    let green = 0x0000FF55;
+    let dim_green = 0x00008A35;
+    draw_boot_text(pixels, pitch, width, height, 42, 42,
+        b"KOLIBRIX BIOS/UEFI BOOT", 2, green);
+    draw_boot_text(pixels, pitch, width, height, 42, 92,
+        b"BOOTING UP...", 3, green);
+    draw_boot_text(pixels, pitch, width, height, 42, 156,
+        b"INITIALIZING KERNEL", 1, dim_green);
+    draw_boot_text(pixels, pitch, width, height, 42, 180,
+        b"CHECKING MEMORY MAP", 1, dim_green);
+    draw_boot_text(pixels, pitch, width, height, 42, 204,
+        b"STARTING SYSTEM", 1, dim_green);
+    fill_rect(pixels, pitch, width, height, 42, 244, 250, 3, dim_green);
+    fill_rect(pixels, pitch, width, height, 42, 244, 72, 3, green);
+    true
+}
+
+fn boot_screen_delay() {
+    // Brief visual pause so the boot message is visible before the desktop/CLI appears.
+    for _ in 0..8_000_000 {
+        core::hint::spin_loop();
     }
 }
 
@@ -909,6 +947,9 @@ fn run_serial_shell() -> ! {
 #[unsafe(no_mangle)]
 pub extern "C" fn kernel_main() -> ! {
     serial_init();
+    serial_write("\x1b[1;32m\nBOOTING UP...\x1b[0m\n");
+    let _ = draw_boot_console();
+    boot_screen_delay();
     serial_write("\nKolibriX Rust kernel starting...\n");
 
     if !BASE_REVISION.is_supported() {
