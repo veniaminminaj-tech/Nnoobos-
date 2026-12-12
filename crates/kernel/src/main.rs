@@ -207,27 +207,7 @@ fn draw_boot_text(
     }
 }
 
-fn draw_boot_line(
-    pixels: *mut u32, pitch: usize, width: usize, height: usize,
-    mut x0: isize, mut y0: isize, x1: isize, y1: isize, color: u32,
-) {
-    let dx = (x1 - x0).abs();
-    let sx = if x0 < x1 { 1 } else { -1 };
-    let dy = -(y1 - y0).abs();
-    let sy = if y0 < y1 { 1 } else { -1 };
-    let mut error = dx + dy;
-    loop {
-        if x0 >= 0 && y0 >= 0 {
-            fill_rect(pixels, pitch, width, height, x0 as usize, y0 as usize, 3, 3, color);
-        }
-        if x0 == x1 && y0 == y1 { break; }
-        let twice = 2 * error;
-        if twice >= dy { error += dy; x0 += sx; }
-        if twice <= dx { error += dx; y0 += sy; }
-    }
-}
-
-fn draw_boot_console() -> bool {
+fn draw_boot_console(progress: usize) -> bool {
     let Some(response) = FRAMEBUFFER_REQUEST.response() else { return false; };
     let Some(framebuffer) = response.framebuffers().first() else { return false; };
     if framebuffer.memory_model != FRAMEBUFFER_RGB || framebuffer.bpp != 32 { return false; }
@@ -242,60 +222,50 @@ fn draw_boot_console() -> bool {
 
     let green = 0x0000FF45;
     let dim_green = 0x00009B38;
-    let cx = (width / 2) as isize;
-    // A large, pixel-built hummingbird and its sweeping flight ring.
-    let top = (height / 24) as isize;
-    draw_boot_line(pixels, pitch, width, height, cx - 235, top + 92, cx + 205, top + 175, dim_green);
-    draw_boot_line(pixels, pitch, width, height, cx + 205, top + 175, cx + 285, top + 112, green);
-    draw_boot_line(pixels, pitch, width, height, cx + 285, top + 112, cx + 220, top + 55, dim_green);
-    draw_boot_line(pixels, pitch, width, height, cx + 220, top + 55, cx + 105, top + 62, green);
-    // Wings, body, head and long beak.
-    draw_boot_line(pixels, pitch, width, height, cx - 8, top + 118, cx - 155, top - 8, green);
-    draw_boot_line(pixels, pitch, width, height, cx - 155, top - 8, cx - 65, top + 142, green);
-    draw_boot_line(pixels, pitch, width, height, cx - 65, top + 142, cx + 8, top + 174, green);
-    draw_boot_line(pixels, pitch, width, height, cx - 5, top + 115, cx + 58, top + 42, green);
-    draw_boot_line(pixels, pitch, width, height, cx + 58, top + 42, cx + 125, top + 50, green);
-    draw_boot_line(pixels, pitch, width, height, cx + 125, top + 50, cx + 68, top + 78, green);
-    draw_boot_line(pixels, pitch, width, height, cx + 68, top + 78, cx + 44, top + 143, green);
-    draw_boot_line(pixels, pitch, width, height, cx + 44, top + 143, cx - 35, top + 180, green);
-    draw_boot_line(pixels, pitch, width, height, cx + 118, top + 50, cx + 218, top + 55, green);
-    draw_boot_line(pixels, pitch, width, height, cx - 40, top + 142, cx - 108, top + 205, dim_green);
-    draw_boot_line(pixels, pitch, width, height, cx - 10, top + 146, cx - 65, top + 218, dim_green);
-
-    let title_y = height * 43 / 100;
     let title_scale = (width / 230).clamp(3, 8);
     let title_width = 8 * 6 * title_scale;
+    let title_y = height * 34 / 100;
     draw_boot_text(pixels, pitch, width, height,
         width.saturating_sub(title_width) / 2, title_y,
         b"KOLIBRIX", title_scale, green);
+
+    let tagline = b"LIGHTWEIGHT FAST MODERN";
     let tagline_scale = (width / 1000).clamp(1, 2);
-    let tagline_width = 23 * 6 * tagline_scale;
+    let tagline_width = tagline.len() * 6 * tagline_scale;
     draw_boot_text(pixels, pitch, width, height,
         width.saturating_sub(tagline_width) / 2, title_y + 62,
-        b"LIGHTWEIGHT FAST MODERN", tagline_scale, dim_green);
+        tagline, tagline_scale, dim_green);
+
+    // Animated startup progress indicator replaces the logo artwork.
+    let bar_width = width.saturating_sub(160).min(720);
+    let bar_x = (width - bar_width) / 2;
+    let bar_y = title_y + 126;
+    fill_rect(pixels, pitch, width, height, bar_x, bar_y, bar_width, 10, 0x001A3024);
+    let filled = bar_width.saturating_mul(progress.min(100)) / 100;
+    fill_rect(pixels, pitch, width, height, bar_x, bar_y, filled, 10, green);
 
     let status_x = 42;
     let status_y = height * 68 / 100;
     draw_boot_text(pixels, pitch, width, height, status_x, status_y,
         b"KOLIBRIX BIOS/UEFI BOOT", 2, green);
     draw_boot_text(pixels, pitch, width, height, status_x, status_y + 42,
-        b"BOOTING UP...", 3, green);
-    draw_boot_text(pixels, pitch, width, height, status_x, status_y + 100,
+        b"STARTING SYSTEM...", 2, green);
+    draw_boot_text(pixels, pitch, width, height, status_x, status_y + 88,
         b"INITIALIZING KERNEL", 1, dim_green);
-    draw_boot_text(pixels, pitch, width, height, status_x, status_y + 124,
+    draw_boot_text(pixels, pitch, width, height, status_x, status_y + 112,
         b"CHECKING MEMORY MAP", 1, dim_green);
-    draw_boot_text(pixels, pitch, width, height, status_x, status_y + 148,
-        b"STARTING SYSTEM", 1, dim_green);
-    let bar_y = (height - 34).max(status_y + 174);
-    fill_rect(pixels, pitch, width, height, status_x, bar_y, width.saturating_sub(84), 3, dim_green);
-    fill_rect(pixels, pitch, width, height, status_x, bar_y, width.saturating_sub(84) / 3, 3, green);
+    draw_boot_text(pixels, pitch, width, height, status_x, status_y + 136,
+        b"LOADING DESKTOP", 1, dim_green);
     true
 }
 
 fn boot_screen_delay() {
-    // Brief visual pause so the boot message is visible before the desktop/CLI appears.
-    for _ in 0..8_000_000 {
-        core::hint::spin_loop();
+    // Animate the visual startup bar while the kernel's early boot screen is shown.
+    for progress in (0..=100).step_by(2) {
+        let _ = draw_boot_console(progress);
+        for _ in 0..180_000 {
+            core::hint::spin_loop();
+        }
     }
 }
 
@@ -1003,7 +973,6 @@ fn run_serial_shell() -> ! {
 pub extern "C" fn kernel_main() -> ! {
     serial_init();
     serial_write("\x1b[1;32m\nBOOTING UP...\x1b[0m\n");
-    let _ = draw_boot_console();
     boot_screen_delay();
     serial_write("\nKolibriX Rust kernel starting...\n");
 
