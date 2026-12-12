@@ -222,18 +222,32 @@ fn draw_boot_console() -> bool {
 
     let green = 0x0000FF55;
     let dim_green = 0x00008A35;
-    draw_boot_text(pixels, pitch, width, height, 42, 42,
+    // ASCII KolibriX emblem, rendered as green terminal glyphs.
+    let logo = [
+        b"       .-=========-.",
+        b"    .-'  K O L I  '-.",
+        b"   /   .----------.  \\",
+        b"  |   /  KOLIBRIX  \\  |",
+        b"  |   \\            /  |",
+        b"   \\   '----------'  /",
+        b"    '-.___________.-'",
+    ];
+    for (row, line) in logo.iter().enumerate() {
+        draw_boot_text(pixels, pitch, width, height, 42, 34 + row * 12,
+            line, 1, green);
+    }
+    draw_boot_text(pixels, pitch, width, height, 42, 142,
         b"KOLIBRIX BIOS/UEFI BOOT", 2, green);
-    draw_boot_text(pixels, pitch, width, height, 42, 92,
+    draw_boot_text(pixels, pitch, width, height, 42, 192,
         b"BOOTING UP...", 3, green);
-    draw_boot_text(pixels, pitch, width, height, 42, 156,
+    draw_boot_text(pixels, pitch, width, height, 42, 256,
         b"INITIALIZING KERNEL", 1, dim_green);
-    draw_boot_text(pixels, pitch, width, height, 42, 180,
+    draw_boot_text(pixels, pitch, width, height, 42, 280,
         b"CHECKING MEMORY MAP", 1, dim_green);
-    draw_boot_text(pixels, pitch, width, height, 42, 204,
+    draw_boot_text(pixels, pitch, width, height, 42, 304,
         b"STARTING SYSTEM", 1, dim_green);
-    fill_rect(pixels, pitch, width, height, 42, 244, 250, 3, dim_green);
-    fill_rect(pixels, pitch, width, height, 42, 244, 72, 3, green);
+    fill_rect(pixels, pitch, width, height, 42, 340, 250, 3, dim_green);
+    fill_rect(pixels, pitch, width, height, 42, 340, 72, 3, green);
     true
 }
 
