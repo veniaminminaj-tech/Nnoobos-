@@ -44,13 +44,28 @@ serial. The desktop renderer currently draws its wallpaper and icons with
 framebuffer primitives; JPEG wallpaper/icon decoding and native cursor loading
 are not wired into the renderer yet.
 
+## Download and boot the combined ISO
+
+GitHub Actions publishes one **kolibrix-combined-iso** artifact containing:
+- `kolibrix.iso` — a hybrid legacy-BIOS + UEFI image with both editions.
+- `SHA256SUMS` — checksum for download verification.
+- `KOLIBRIX-ISO-README.txt` — boot notes and current limitations.
+
+To download it, open the latest successful **KolibriX Rust kernel** workflow
+on the `kolibrix-rust` branch, then download the `kolibrix-combined-iso`
+artifact from the run's Artifacts section.
+
+The Limine boot menu offers **KolibriX Desktop** and **KolibriX CLI**.
+
 ## VirtualBox test settings
 
-- Create an x86_64 VM and attach the **KolibriX Desktop ISO**.
+- Create an x86_64 VM and attach `kolibrix.iso` from the combined artifact.
 - Set RAM to at least 2 GB and video memory to 128 MB.
 - Try the **VBoxSVGA** graphics controller; 3D acceleration is not required.
 - The current desktop boot entry requests 1920×1080×32. A lower-resolution
   responsive renderer is still needed for older hardware.
+- The ISO is an experimental development build; it is not an installer and
+  does not currently provide real USB storage, networking, or persistent files.
 
 ## Build locally
 
