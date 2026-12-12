@@ -175,7 +175,7 @@ fn boot_glyph(ch: u8) -> [u8; 7] {
     match ch {
         b'A' => [14,17,17,31,17,17,17], b'B' => [30,17,17,30,17,17,30],
         b'C' => [14,17,16,16,16,17,14], b'D' => [30,17,17,17,17,17,30],
-        b'E' => [31,16,16,30,16,16,31], b'G' => [14,17,16,23,17,17,15],
+        b'E' => [31,16,16,30,16,16,31], b'F' => [31,16,16,30,16,16,16], b'H' => [17,17,17,31,17,17,17], b'W' => [17,17,17,21,21,21,10], b'M' => [17,27,21,21,17,17,17], b'G' => [14,17,16,23,17,17,15],
         b'I' => [31,4,4,4,4,4,31], b'K' => [17,18,20,24,20,18,17],
         b'L' => [16,16,16,16,16,16,31], b'N' => [17,25,21,19,17,17,17],
         b'O' => [14,17,17,17,17,17,14], b'P' => [30,17,17,30,16,16,16],
@@ -207,6 +207,26 @@ fn draw_boot_text(
     }
 }
 
+fn draw_boot_line(
+    pixels: *mut u32, pitch: usize, width: usize, height: usize,
+    mut x0: isize, mut y0: isize, x1: isize, y1: isize, color: u32,
+) {
+    let dx = (x1 - x0).abs();
+    let sx = if x0 < x1 { 1 } else { -1 };
+    let dy = -(y1 - y0).abs();
+    let sy = if y0 < y1 { 1 } else { -1 };
+    let mut error = dx + dy;
+    loop {
+        if x0 >= 0 && y0 >= 0 {
+            fill_rect(pixels, pitch, width, height, x0 as usize, y0 as usize, 3, 3, color);
+        }
+        if x0 == x1 && y0 == y1 { break; }
+        let twice = 2 * error;
+        if twice >= dy { error += dy; x0 += sx; }
+        if twice <= dx { error += dx; y0 += sy; }
+    }
+}
+
 fn draw_boot_console() -> bool {
     let Some(response) = FRAMEBUFFER_REQUEST.response() else { return false; };
     let Some(framebuffer) = response.framebuffers().first() else { return false; };
@@ -220,34 +240,55 @@ fn draw_boot_console() -> bool {
     let pixels = framebuffer.address() as *mut u32;
     fill_rect(pixels, pitch, width, height, 0, 0, width, height, 0x00000000);
 
-    let green = 0x0000FF55;
-    let dim_green = 0x00008A35;
-    // ASCII KolibriX emblem, rendered as green terminal glyphs.
-    let logo = [
-        b"       .-=========-.",
-        b"    .-'  K O L I  '-.",
-        b"   /   .----------.  \\",
-        b"  |   /  KOLIBRIX  \\  |",
-        b"  |   \\            /  |",
-        b"   \\   '----------'  /",
-        b"    '-.___________.-'",
-    ];
-    for (row, line) in logo.iter().enumerate() {
-        draw_boot_text(pixels, pitch, width, height, 42, 34 + row * 12,
-            line, 1, green);
-    }
-    draw_boot_text(pixels, pitch, width, height, 42, 142,
+    let green = 0x0000FF45;
+    let dim_green = 0x00009B38;
+    let cx = (width / 2) as isize;
+    // A large, pixel-built hummingbird and its sweeping flight ring.
+    let top = (height / 24) as isize;
+    draw_boot_line(pixels, pitch, width, height, cx - 235, top + 92, cx + 205, top + 175, dim_green);
+    draw_boot_line(pixels, pitch, width, height, cx + 205, top + 175, cx + 285, top + 112, green);
+    draw_boot_line(pixels, pitch, width, height, cx + 285, top + 112, cx + 220, top + 55, dim_green);
+    draw_boot_line(pixels, pitch, width, height, cx + 220, top + 55, cx + 105, top + 62, green);
+    // Wings, body, head and long beak.
+    draw_boot_line(pixels, pitch, width, height, cx - 8, top + 118, cx - 155, top - 8, green);
+    draw_boot_line(pixels, pitch, width, height, cx - 155, top - 8, cx - 65, top + 142, green);
+    draw_boot_line(pixels, pitch, width, height, cx - 65, top + 142, cx + 8, top + 174, green);
+    draw_boot_line(pixels, pitch, width, height, cx - 5, top + 115, cx + 58, top + 42, green);
+    draw_boot_line(pixels, pitch, width, height, cx + 58, top + 42, cx + 125, top + 50, green);
+    draw_boot_line(pixels, pitch, width, height, cx + 125, top + 50, cx + 68, top + 78, green);
+    draw_boot_line(pixels, pitch, width, height, cx + 68, top + 78, cx + 44, top + 143, green);
+    draw_boot_line(pixels, pitch, width, height, cx + 44, top + 143, cx - 35, top + 180, green);
+    draw_boot_line(pixels, pitch, width, height, cx + 118, top + 50, cx + 218, top + 55, green);
+    draw_boot_line(pixels, pitch, width, height, cx - 40, top + 142, cx - 108, top + 205, dim_green);
+    draw_boot_line(pixels, pitch, width, height, cx - 10, top + 146, cx - 65, top + 218, dim_green);
+
+    let title_y = height * 43 / 100;
+    let title_scale = (width / 230).clamp(3, 8);
+    let title_width = 8 * 6 * title_scale;
+    draw_boot_text(pixels, pitch, width, height,
+        width.saturating_sub(title_width) / 2, title_y,
+        b"KOLIBRIX", title_scale, green);
+    let tagline_scale = (width / 1000).clamp(1, 2);
+    let tagline_width = 23 * 6 * tagline_scale;
+    draw_boot_text(pixels, pitch, width, height,
+        width.saturating_sub(tagline_width) / 2, title_y + 62,
+        b"LIGHTWEIGHT FAST MODERN", tagline_scale, dim_green);
+
+    let status_x = 42;
+    let status_y = height * 68 / 100;
+    draw_boot_text(pixels, pitch, width, height, status_x, status_y,
         b"KOLIBRIX BIOS/UEFI BOOT", 2, green);
-    draw_boot_text(pixels, pitch, width, height, 42, 192,
+    draw_boot_text(pixels, pitch, width, height, status_x, status_y + 42,
         b"BOOTING UP...", 3, green);
-    draw_boot_text(pixels, pitch, width, height, 42, 256,
+    draw_boot_text(pixels, pitch, width, height, status_x, status_y + 100,
         b"INITIALIZING KERNEL", 1, dim_green);
-    draw_boot_text(pixels, pitch, width, height, 42, 280,
+    draw_boot_text(pixels, pitch, width, height, status_x, status_y + 124,
         b"CHECKING MEMORY MAP", 1, dim_green);
-    draw_boot_text(pixels, pitch, width, height, 42, 304,
+    draw_boot_text(pixels, pitch, width, height, status_x, status_y + 148,
         b"STARTING SYSTEM", 1, dim_green);
-    fill_rect(pixels, pitch, width, height, 42, 340, 250, 3, dim_green);
-    fill_rect(pixels, pitch, width, height, 42, 340, 72, 3, green);
+    let bar_y = (height - 34).max(status_y + 174);
+    fill_rect(pixels, pitch, width, height, status_x, bar_y, width.saturating_sub(84), 3, dim_green);
+    fill_rect(pixels, pitch, width, height, status_x, bar_y, width.saturating_sub(84) / 3, 3, green);
     true
 }
 
