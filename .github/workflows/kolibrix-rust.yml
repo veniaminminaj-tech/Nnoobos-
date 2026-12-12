@@ -489,9 +489,43 @@ jobs:
                   qemu.kill()
                   qemu.wait()
           PY
+      - name: Prepare ISO download package
+        run: |
+          sha256sum kolibrix.iso > SHA256SUMS
+          cat > KOLIBRIX-ISO-README.txt <<'EOF'
+          KolibriX combined Desktop + CLI ISO
+          ===================================
+          Architecture: x86_64
+          Boot modes: legacy BIOS and UEFI
+          Bootloader: Limine
+
+          Boot menu:
+            1. KolibriX Desktop
+            2. KolibriX CLI
+
+          Recommended emulator settings:
+            RAM: 2 GB or more
+            Display: 1920x1080, 32-bit
+            Firmware: BIOS or UEFI
+
+          This is an experimental development build. The desktop currently
+          uses an offline browser and virtual file explorer. Network access,
+          real USB mass storage, and persistent user files are not implemented.
+          The ISO does not format or modify internal disks.
+
+          Verify the download on Linux/macOS with:
+            sha256sum -c SHA256SUMS
+          On Windows PowerShell:
+            Get-FileHash .\kolibrix.iso -Algorithm SHA256
+          Compare the result with the SHA256SUMS file.
+          EOF
+          cat SHA256SUMS
       - name: Publish combined KolibriX ISO
         uses: actions/upload-artifact@v4
         with:
           name: kolibrix-combined-iso
-          path: kolibrix.iso
+          path: |
+            kolibrix.iso
+            SHA256SUMS
+            KOLIBRIX-ISO-README.txt
           if-no-files-found: error
