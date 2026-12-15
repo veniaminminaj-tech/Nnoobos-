@@ -367,19 +367,8 @@ fn render_desktop(menu_open: bool, active_app: u8, browser_page: u8, explorer_fo
 
 #[cfg(feature = "desktop")]
 fn draw_dock_app_icons(pixels: &mut [u32], width: usize, height: usize, stride: usize) {
-    let dock_width = 760.min(width.saturating_sub(48));
-    let dock_x = (width - dock_width) / 2;
-    let dock_y = height.saturating_sub(104);
-    for (center_x, asset) in [
-        (dock_x + 190, include_bytes!(concat!(env!("OUT_DIR"), "/icon-file-manager.rgba"))),
-        (dock_x + 280, include_bytes!(concat!(env!("OUT_DIR"), "/icon-terminal.rgba"))),
-        (dock_x + 370, include_bytes!(concat!(env!("OUT_DIR"), "/icon-browser.rgba"))),
-    ] {
-        kolibrix_desktop_core::draw_mouse_pointer_rgba(
-            pixels, width, height, stride, center_x.saturating_sub(16), dock_y + 28,
-            asset, 32, 32,
-        );
-    }
+    // App icons are drawn by the desktop renderer; no personal bitmap overlays.
+
 }
 #[cfg(feature = "desktop")]
 fn draw_native_desktop() -> bool {
